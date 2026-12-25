@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cctype>
 #include <string>
+#include <vector>
 #include "gameplay.hpp"
 
 namespace cote {
@@ -91,6 +92,32 @@ inline void DrawText(SDL_Renderer* r, const std::string& value, int x, int y, in
 inline void DrawBar(SDL_Renderer* r, int x, int y, int width, float value, Uint8 red, Uint8 green, Uint8 blue) {
   Fill(r, x, y, width, 12, 22, 34, 49);
   Fill(r, x + 2, y + 2, static_cast<int>((width - 4) * std::clamp(value / 100.0f, 0.0f, 1.0f)), 8, red, green, blue);
+}
+inline void PlayAudioCue(SDL_AudioDeviceID device, AudioCue cue) {
+  if (device == 0) return;
+  double frequency=440.0;
+  switch(cue) {
+    case AudioCue::PlayerFire: frequency=660.0; break;
+    case AudioCue::ChargedFire: frequency=220.0; break;
+    case AudioCue::EnemyFire: frequency=330.0; break;
+    case AudioCue::EnemyDestroyed: frequency=180.0; break;
+    case AudioCue::DefenseDestroyed: frequency=125.0; break;
+    case AudioCue::PlayerDamaged: frequency=95.0; break;
+    case AudioCue::FortressDamaged: frequency=260.0; break;
+    case AudioCue::Victory: frequency=880.0; break;
+    case AudioCue::Defeat: frequency=70.0; break;
+  }
+  constexpr int sampleRate=22050;
+  constexpr int count=3308;
+  std::vector<Sint16> samples(count);
+  for(int i=0;i<count;++i) {
+    const double t=static_cast<double>(i)/sampleRate;
+    const double envelope=std::max(0.0,1.0-static_cast<double>(i)/count);
+    const double sweep=cue==AudioCue::ChargedFire?1.0+0.8*t:1.0;
+    const double wave=std::sin(6.283185307179586*frequency*sweep*t);
+    samples[static_cast<size_t>(i)]=static_cast<Sint16>(wave*envelope*5200.0);
+  }
+  SDL_QueueAudio(device,samples.data(),static_cast<Uint32>(samples.size()*sizeof(Sint16)));
 }
 inline void DrawPanel(SDL_Renderer* r,int x,int y,int w,int h) {
   Fill(r,x,y,w,h,8,18,34);
@@ -197,6 +224,13 @@ inline void DrawOverlay(SDL_Renderer* r,FrontEnd screen) {
 }
 inline int RunWindow(Game& game) {
   if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER)!=0){SDL_Log("SDL initialization failed: %s",SDL_GetError());return 2;}
+  SDL_AudioDeviceID audioDevice=0;
+  if(SDL_InitSubSystem(SDL_INIT_AUDIO)==0) {
+    SDL_AudioSpec wanted{};wanted.freq=22050;wanted.format=AUDIO_S16SYS;wanted.channels=1;wanted.samples=512;
+    audioDevice=SDL_OpenAudioDevice(nullptr,0,&wanted,nullptr,0);
+    if(audioDevice!=0)SDL_PauseAudioDevice(audioDevice,0);
+    else SDL_Log("Native audio unavailable; deterministic audio events remain active: %s",SDL_GetError());
+  } else SDL_Log("SDL audio subsystem unavailable; continuing without audible output: %s",SDL_GetError());
   SDL_Window* window=SDL_CreateWindow("COTE // THE ALIEN FORTRESS",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
     1280,720,SDL_WINDOW_SHOWN|SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
   if(!window){SDL_Log("Window creation failed: %s",SDL_GetError());SDL_Quit();return 2;}
@@ -206,9 +240,9 @@ inline int RunWindow(Game& game) {
   SDL_RenderSetLogicalSize(renderer,1280,720);
   SDL_GameController* controller=nullptr;
   for(int i=0;i<SDL_NumJoysticks();++i)if(SDL_IsGameController(i)){controller=SDL_GameControllerOpen(i);if(controller)break;}
-  bool running=true,fullscreen=false; FrontEnd screen=FrontEnd::Title; int frame=0;
+  bool running=true,fullscreen=false; FrontEnd screen=FrontEnd::Title; int frame=0; size_t audioCursor=0;
   Uint64 previous=SDL_GetPerformanceCounter();double accumulator=0.0;const double step=1.0/60.0;
-  auto startMission=[&](){game.Restart();game.paused=false;screen=FrontEnd::Playing;};
+  auto startMission=[&](){game.Restart();game.paused=false;audioCursor=0;screen=FrontEnd::Playing;};
   while(running) {
     SDL_Event event;
     while(SDL_PollEvent(&event)) {
@@ -254,7 +288,13 @@ inline int RunWindow(Game& game) {
     const Uint64 now=SDL_GetPerformanceCounter();
     accumulator+=static_cast<double>(now-previous)/static_cast<double>(SDL_GetPerformanceFrequency());previous=now;
     accumulator=std::min(accumulator,.20);
-    while(accumulator>=step){if(screen==FrontEnd::Playing)game.Step(dx,dy,fire,charge);accumulator-=step;}
+    while(accumulator>=step){
+      if(screen==FrontEnd::Playing) {
+        game.Step(dx,dy,fire,charge);
+        while(audioCursor<game.audio.events.size())PlayAudioCue(audioDevice,game.audio.events[audioCursor++].cue);
+      }
+      accumulator-=step;
+    }
     if(screen==FrontEnd::Playing&&(game.state==State::Won||game.state==State::Lost))screen=game.state==State::Won?FrontEnd::Victory:FrontEnd::Defeat;
     if(screen==FrontEnd::Title)DrawTitle(renderer,frame);
     else if(screen==FrontEnd::Briefing)DrawBriefing(renderer);
@@ -268,6 +308,6 @@ inline int RunWindow(Game& game) {
     SDL_SetWindowTitle(window,title);SDL_RenderPresent(renderer);++frame;
   }
   if(controller)SDL_GameControllerClose(controller);
-  SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);SDL_Quit();return 0;
+  if(audioDevice!=0)SDL_CloseAudioDevice(audioDevice);SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);SDL_Quit();return 0;
 }
 }
