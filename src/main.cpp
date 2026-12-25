@@ -294,15 +294,15 @@ static bool SelfTest(){
    saveWritten&&saveLoaded&&loaded.mission==4&&loaded.score==9876&&loaded.lives==2&&
    loaded.playerHp==67.5f&&loaded.energy==42.0f);
  ok&=Test("campaign save records reject malformed versions",
-   [&](){std::ofstream bad(savePath);bad<<"COTE_SAVE 99\\n";bad.close();Game invalid;bool rejected=!invalid.LoadProgress(savePath);std::error_code ec;std::filesystem::remove(savePath,ec);return rejected;}());
+   [&](){std::ofstream bad(savePath);bad<<"COTE_SAVE 99\n";bad.close();Game invalid;bool rejected=!invalid.LoadProgress(savePath);std::error_code ec;std::filesystem::remove(savePath,ec);return rejected;}());
  auto rejectsSave=[&](const std::string& payload){
   {std::ofstream bad(savePath,std::ios::binary|std::ios::trunc);bad<<payload;}
   Game invalid;invalid.score=321;const bool rejected=!invalid.LoadProgress(savePath)&&invalid.score==321;
   std::error_code ec;std::filesystem::remove(savePath,ec);return rejected;
  };
- ok&=Test("campaign save rejects truncated payloads",rejectsSave("COTE_SAVE 1\\n4 9876 2 67.5"));
- ok&=Test("campaign save rejects trailing untrusted data",rejectsSave("COTE_SAVE 1\\n4 9876 2 67.5 42\\nEXTRA"));
- ok&=Test("campaign save rejects non-finite pilot values",rejectsSave("COTE_SAVE 1\\n4 9876 2 nan 42\\n"));
+ ok&=Test("campaign save rejects truncated payloads",rejectsSave("COTE_SAVE 1\n4 9876 2 67.5"));
+ ok&=Test("campaign save rejects trailing untrusted data",rejectsSave("COTE_SAVE 1\n4 9876 2 67.5 42\nEXTRA"));
+ ok&=Test("campaign save rejects non-finite pilot values",rejectsSave("COTE_SAVE 1\n4 9876 2 nan 42\n"));
  Game unlock;for(auto&e:unlock.drones)e.alive=false;for(auto&e:unlock.defenses)e.alive=false;unlock.RefreshPhase();
  unlock.shots.push_back({{8,8,.7f},{0,0,0},1,40,false,true});unlock.Step(0,0,false);
  ok&=Test("core unlock and core damage",unlock.CoreVulnerable()&&unlock.coreHp<100);
