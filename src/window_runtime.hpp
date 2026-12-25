@@ -206,7 +206,10 @@ inline void DrawBriefing(SDL_Renderer* r) {
   DrawText(r,"ENTER STARTS MISSION   ESC BACK",310,478,2,255,220,140);
 }
 inline void DrawOverlay(SDL_Renderer* r,FrontEnd screen) {
-  Fill(r,0,0,1280,720,0,0,0);
+  SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
+  SDL_SetRenderDrawColor(r,0,0,0,190);
+  SDL_Rect shade{0,0,1280,720}; SDL_RenderFillRect(r,&shade);
+  SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
   DrawPanel(r,300,210,680,300);
   if(screen==FrontEnd::Paused) {
     DrawText(r,"MISSION PAUSED",420,260,4,120,245,210);
