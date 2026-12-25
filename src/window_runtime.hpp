@@ -352,7 +352,9 @@ inline void DrawPanel(SDL_Renderer* r,int x,int y,int w,int h) {
   SDL_RenderDrawLine(r,x+12,y+2,x+w-12,y+2);
 }
 inline void DrawFrame(SDL_Renderer* r, const Game& game, int frame) {
-  SDL_SetRenderDrawColor(r, 5, 12, 28, 255); SDL_RenderClear(r);
+  const Uint8 backdrops[5][3]={{5,12,28},{27,8,25},{5,25,34},{20,10,38},{34,7,18}};
+  const int palette=std::clamp(game.mission-1,0,4);
+  SDL_SetRenderDrawColor(r,backdrops[palette][0],backdrops[palette][1],backdrops[palette][2],255); SDL_RenderClear(r);
   // Three slow star layers add depth without assets or frame-time-dependent simulation.
   for(int i=0;i<56;++i) {
     const int layer=1+(i%3);
@@ -493,7 +495,7 @@ inline void DrawMainMenu(SDL_Renderer* r,int frame,int selected) {
   const char* items[]={"NEW CAMPAIGN","INSTRUCTIONS","REPLAY CINEMATIC","TITLE PRESENTATION","CREDITS"};
   for(int i=0;i<5;++i){bool active=i==selected;if(active)Fill(r,845,220+i*76,310,48,92,28,48);
     DrawText(r,items[i],865,236+i*76,1,active?255:165,active?225:190,active?175:210);}
-  DrawText(r,"D-PAD / UP-DOWN SELECT   A / ENTER CONFIRM",835,520,1,175,195,215);
+  DrawText(r,"D-PAD / UP-DOWN SELECT   A / ENTER CONFIRM",835,585,1,175,195,215);
 }
 inline void DrawInstructions(SDL_Renderer* r) {
   SDL_SetRenderDrawColor(r,3,9,22,255); SDL_RenderClear(r); DrawPanel(r,75,42,1130,635);
@@ -525,7 +527,7 @@ inline void DrawTitle(SDL_Renderer* r,int frame) {
   DrawPanel(r,86,96,690,490);
   DrawText(r,"COTE",132,142,7,90,250,205);
   DrawText(r,"THE ALIEN FORTRESS",142,218,3,205,225,240);
-  DrawText(r,"MISSION 1-1",144,300,2,255,150,175);
+  DrawText(r,"FIVE-MISSION CAMPAIGN",144,300,2,255,150,175);
   DrawText(r,"AN ORIGINAL SCI-FICTION ARCADE ADVENTURE",144,354,2,130,205,225);
   DrawText(r,"HISTORICAL INSPIRATION: CLASSIC ALIEN-FORTRESS ARCADE GAMES",144,402,1,145,175,195);
   DrawText(r,"NOT AN OFFICIAL ATARI PRODUCT",144,426,1,145,175,195);
