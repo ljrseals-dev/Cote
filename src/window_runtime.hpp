@@ -155,6 +155,16 @@ inline void DrawFrame(SDL_Renderer* r, const Game& game, int frame) {
       shot.charged?60:255,shot.charged?220:218,shot.charged?255:96);
   for (const auto& shot : game.enemyShots)
     Circle(r,ScreenX(shot.p.x),ScreenY(shot.p.y),5,255,55,58);
+  for(const auto& particle:game.particles) {
+    const float fade=std::clamp(particle.life/.52f,0.0f,1.0f);
+    const int radius=std::max(1,static_cast<int>(particle.size*5.0f*fade));
+    Uint8 red=255,green=150,blue=65;
+    if(particle.kind==1){red=255;green=75;blue=115;}
+    else if(particle.kind==2){red=85;green=225;blue=255;}
+    else if(particle.kind==3){red=255;green=55;blue=65;}
+    else if(particle.kind==4){red=255;green=235;blue=155;}
+    Circle(r,ScreenX(particle.p.x),ScreenY(particle.p.y),radius,red,green,blue);
+  }
   const int px=ScreenX(game.player.x),py=ScreenY(game.player.y);
   const int flap=static_cast<int>(std::sin(frame*.22f)*7.0f);
   const bool visible=game.invulnerable==0||(frame/5)%2==0;
