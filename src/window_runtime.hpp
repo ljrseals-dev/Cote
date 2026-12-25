@@ -360,7 +360,7 @@ inline void DrawInstructions(SDL_Renderer* r) {
   DrawText(r,"WASD / ARROWS MOVE   SPACE OR F PRIMARY FIRE   HOLD C TO CHARGE.",115,290,1,195,220,235);
   DrawText(r,"P PAUSE   ENTER CONFIRM   ESC BACK / PAUSE   R RESTART MISSION.",115,315,1,195,220,235);
   DrawText(r,"CONTROLLER: LEFT STICK MOVE   A PRIMARY FIRE   X CHARGED FIRE.",115,350,1,195,220,235);
-  DrawText(r,"START PAUSE / CONFIRM   B BACK. SDL GAME-CONTROLLER MAPPING REQUIRED.",115,375,1,195,220,235);
+  DrawText(r,"START PAUSE / CONFIRM   A CONFIRM   B BACK. SDL MAPPING REQUIRED.",115,375,1,195,220,235);
   DrawText(r,"WEAPONS AND FORTRESS",115,415,2,110,245,210);
   DrawText(r,"PRIMARY: 8-FRAME COOLDOWN. CHARGED: HOLD 30 FRAMES, RELEASE TO FIRE;",115,445,1,195,220,235);
   DrawText(r,"CHARGED SHOT USES A 24-FRAME COOLDOWN. ENERGY REGENERATES OVER TIME.",115,470,1,195,220,235);
@@ -502,15 +502,18 @@ inline int RunWindow(Game& game) {
         else if(screen==FrontEnd::Playing&&key==SDLK_r)startMission();
       }
       if(event.type==SDL_CONTROLLERBUTTONDOWN) {
-        if(screen==FrontEnd::Title&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){screen=FrontEnd::Cinematic;frame=0;}
+        if((screen==FrontEnd::Studio||screen==FrontEnd::ConsoleIntro)&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){screen=screen==FrontEnd::Studio?FrontEnd::ConsoleIntro:FrontEnd::Title;frame=0;}
+        else if(screen==FrontEnd::Title&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){screen=FrontEnd::Cinematic;frame=0;}
         else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_UP){menuIndex=MoveMenuSelection(menuIndex,-1);PlayPresentationTone(audioDevice,560,85);}
         else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_DOWN){menuIndex=MoveMenuSelection(menuIndex,1);PlayPresentationTone(audioDevice,590,85);}
-        else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_A){
+        else if(screen==FrontEnd::MainMenu&&(event.cbutton.button==SDL_CONTROLLER_BUTTON_A||event.cbutton.button==SDL_CONTROLLER_BUTTON_START)){
           if(menuIndex==0)screen=FrontEnd::Briefing;else if(menuIndex==1)screen=FrontEnd::Instructions;
           else if(menuIndex==2){screen=FrontEnd::Cinematic;frame=0;}else screen=FrontEnd::Title;
         }
         else if(screen==FrontEnd::Instructions&&event.cbutton.button==SDL_CONTROLLER_BUTTON_B)screen=instructionsToMission?FrontEnd::Briefing:FrontEnd::MainMenu;
-        else if(screen==FrontEnd::Cinematic&&event.cbutton.button==SDL_CONTROLLER_BUTTON_B)screen=SkipCinematic();
+        else if(screen==FrontEnd::Cinematic&&(event.cbutton.button==SDL_CONTROLLER_BUTTON_B||event.cbutton.button==SDL_CONTROLLER_BUTTON_START))screen=SkipCinematic();
+        else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_B)screen=FrontEnd::Title;
+        else if(screen==FrontEnd::Instructions&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){if(instructionsToMission){instructionsToMission=false;startMission();}else screen=FrontEnd::MainMenu;}
         else if(screen==FrontEnd::Briefing&&event.cbutton.button==SDL_CONTROLLER_BUTTON_B)screen=FrontEnd::MainMenu;
         else if(screen==FrontEnd::Briefing&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){instructionsToMission=true;screen=FrontEnd::Instructions;}
         else if(screen==FrontEnd::Instructions&&event.cbutton.button==SDL_CONTROLLER_BUTTON_A){if(instructionsToMission){instructionsToMission=false;startMission();}else screen=FrontEnd::MainMenu;}
