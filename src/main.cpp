@@ -159,6 +159,37 @@ static bool SelfTest(){
  ok&=Test("opening cinematic completes into main menu",AdvancePresentation(FrontEnd::Cinematic,599)==FrontEnd::Cinematic&&AdvancePresentation(FrontEnd::Cinematic,600)==FrontEnd::MainMenu);
  ok&=Test("cinematic skip returns to main menu",SkipCinematic()==FrontEnd::MainMenu);
  ok&=Test("menu navigation wraps in both directions",MoveMenuSelection(0,-1)==3&&MoveMenuSelection(3,1)==0&&MoveMenuSelection(1,1)==2);
+ ok&=Test("keyboard and controller share canonical navigation mapping",
+   MapKeyboardCommand(SDLK_UP)==FrontendCommand::Up&&MapControllerCommand(SDL_CONTROLLER_BUTTON_DPAD_UP)==FrontendCommand::Up&&
+   MapKeyboardCommand(SDLK_DOWN)==FrontendCommand::Down&&MapControllerCommand(SDL_CONTROLLER_BUTTON_DPAD_DOWN)==FrontendCommand::Down);
+ ok&=Test("keyboard confirm and controller A share canonical mapping",
+   MapKeyboardCommand(SDLK_RETURN)==FrontendCommand::Confirm&&MapControllerCommand(SDL_CONTROLLER_BUTTON_A)==FrontendCommand::Confirm);
+ ok&=Test("controller Start and keyboard confirm map to supported advance actions",
+   MapControllerCommand(SDL_CONTROLLER_BUTTON_START)==FrontendCommand::Advance&&MapKeyboardCommand(SDLK_RETURN)==FrontendCommand::Confirm);
+ FrontEnd routedScreen=FrontEnd::Studio;int routedFrame=77,routedMenu=0;bool routedInstructions=false,routedRunning=true;size_t routedAudio=0;Game routedGame;
+ bool routed=HandleFrontendCommand(MapControllerCommand(SDL_CONTROLLER_BUTTON_START),routedScreen,routedFrame,routedMenu,routedInstructions,routedRunning,routedGame,0,routedAudio);
+ ok&=Test("runtime dispatcher advances studio using controller Start",routed&&routedScreen==FrontEnd::ConsoleIntro&&routedFrame==0);
+ routed=HandleFrontendCommand(MapKeyboardCommand(SDLK_RETURN),routedScreen,routedFrame,routedMenu,routedInstructions,routedRunning,routedGame,0,routedAudio);
+ ok&=Test("runtime dispatcher advances console intro using keyboard Enter",routed&&routedScreen==FrontEnd::Title);
+ routed=HandleFrontendCommand(FrontendCommand::Confirm,routedScreen,routedFrame,routedMenu,routedInstructions,routedRunning,routedGame,0,routedAudio);
+ ok&=Test("runtime dispatcher enters cinematic from title",routed&&routedScreen==FrontEnd::Cinematic);
+ routed=HandleFrontendCommand(MapControllerCommand(SDL_CONTROLLER_BUTTON_B),routedScreen,routedFrame,routedMenu,routedInstructions,routedRunning,routedGame,0,routedAudio);
+ ok&=Test("runtime dispatcher skips cinematic with controller B",routed&&routedScreen==FrontEnd::MainMenu);
+ routedMenu=0;routed=HandleFrontendCommand(FrontendCommand::Down,routedScreen,routedFrame,routedMenu,routedInstructions,routedRunning,routedGame,0,routedAudio);
+ ok&=Test("runtime dispatcher navigates menu selection",routed&&routedMenu==1);
+ routed=HandleFrontendCommand(FrontendCommand::Confirm,routedScreen,routedFrame,routedMenu,routedInstructions,routedRunning,routedGame,0,routedAudio);
+ ok&=Test("runtime dispatcher opens instructions from menu",routed&&routedScreen==FrontEnd::Instructions);
+ routed=HandleFrontendCommand(FrontendCommand::Back,routedScreen,routedFrame,routedMenu,routedInstructions,routedRunning,routedGame,0,routedAudio);
+ ok&=Test("runtime dispatcher backs out of instructions",routed&&routedScreen==FrontEnd::MainMenu);
+ routedMenu=0;HandleFrontendCommand(FrontendCommand::Confirm,routedScreen,routedFrame,routedMenu,routedInstructions,routedRunning,routedGame,0,routedAudio);
+ routed=HandleFrontendCommand(FrontendCommand::Advance,routedScreen,routedFrame,routedMenu,routedInstructions,routedRunning,routedGame,0,routedAudio);
+ ok&=Test("runtime dispatcher enforces briefing then instructions before mission",routed&&routedScreen==FrontEnd::Instructions&&routedInstructions);
+ routed=HandleFrontendCommand(FrontendCommand::Confirm,routedScreen,routedFrame,routedMenu,routedInstructions,routedRunning,routedGame,0,routedAudio);
+ ok&=Test("runtime dispatcher starts mission from required instructions step",routed&&routedScreen==FrontEnd::Playing&&!routedInstructions&&!routedGame.paused);
+ routed=HandleFrontendCommand(FrontendCommand::Advance,routedScreen,routedFrame,routedMenu,routedInstructions,routedRunning,routedGame,0,routedAudio);
+ ok&=Test("runtime dispatcher pauses and resumes through the same Start action",routed&&routedScreen==FrontEnd::Paused&&routedGame.paused);
+ routed=HandleFrontendCommand(FrontendCommand::Advance,routedScreen,routedFrame,routedMenu,routedInstructions,routedRunning,routedGame,0,routedAudio);
+ ok&=Test("runtime dispatcher resumes gameplay",routed&&routedScreen==FrontEnd::Playing&&!routedGame.paused);
  Game restart;restart.score=100;restart.Restart();
  ok&=Test("restart resets mission state",restart.score==0&&restart.lives==3&&restart.coreHp==100);
  return ok;
