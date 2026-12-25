@@ -25,6 +25,8 @@ jobs:
         run: cmake -S Cote -B Cote/build -DCOTE_ENGINE_INCLUDE_DIR="$GITHUB_WORKSPACE/game-engine-files/include" -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build Cote/build --parallel 2
+      - name: Detailed gameplay acceptance assertions
+        run: ./Cote/build/cote --self-test
       - name: Gameplay and render acceptance
         run: ctest --test-dir Cote/build --output-on-failure
       - name: Upload mission screenshot
