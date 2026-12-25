@@ -15,13 +15,14 @@ enum class EnemyKind { Patrol, Pursuit, Interceptor, Turret, Elite };
 struct Enemy { V3 p; float hp=2.0f,phase=0.0f,cooldown=0.0f; bool alive=true; EnemyKind kind=EnemyKind::Pursuit; };
 enum class State { Playing, Won, Lost };
 enum class MissionPhase { Drones, Defenses, Core, Complete };
-enum class AudioCue { PlayerFire, ChargedFire, EnemyFire, EnemyDestroyed, DefenseDestroyed, PlayerDamaged, FortressDamaged, Victory, Defeat };
+enum class AudioCue { PlayerFire, ChargedFire, EnemyFire, EnemyDestroyed, DefenseDestroyed, PlayerDamaged, FortressDamaged, BossTelegraph, BossAttack, BossVulnerable, BossStage, BossDestroyed, Victory, Defeat };
 struct AudioEvent { int tick=0; AudioCue cue=AudioCue::PlayerFire; };
 struct DeterministicAudioBackend { std::vector<AudioEvent> events; void Emit(int at,AudioCue cue){events.push_back({at,cue});} };
 struct Game {
  V3 player{-8,-8,.65f},velocity{};
  float playerHp=100,coreHp=100,energy=100,wing=0;
  int lives=3,score=0,tick=0,invulnerable=0,chargeTicks=0,fireCooldown=0;
+ int coreVulnerabilityTicks=0,coreWindowCooldown=0,bossTelegraphTicks=0,bossAttackCooldown=0,bossAttackPattern=0,bossDamageStage=0;
  State state=State::Playing; MissionPhase phase=MissionPhase::Drones; bool paused=false; DeterministicAudioBackend audio;
  std::vector<Shot> shots,enemyShots;
  std::vector<Particle> particles;
@@ -59,20 +60,51 @@ struct Game {
   float x=to.x-from.x,y=to.y-from.y,n=Length(x,y);
   return n>.0001f?V3{x/n,y/n,0}:V3{0,0,0};
  }
- bool CoreVulnerable() const {
-  const bool dronesClear=std::none_of(drones.begin(),drones.end(),[](const Enemy&e){return e.alive;});
-  const bool defensesClear=std::none_of(defenses.begin(),defenses.end(),[](const Enemy&e){return e.alive;});
-  return dronesClear&&defensesClear;
+ bool CoreUnlocked() const {
+  return std::none_of(drones.begin(),drones.end(),[](const Enemy&e){return e.alive;}) &&
+         std::none_of(defenses.begin(),defenses.end(),[](const Enemy&e){return e.alive;});
  }
+ bool CoreVulnerable() const { return CoreUnlocked() && coreVulnerabilityTicks>0; }
  void RefreshPhase(){
-  if(CoreVulnerable()) phase=MissionPhase::Core;
-  else if(std::none_of(drones.begin(),drones.end(),[](const Enemy&e){return e.alive;})) phase=MissionPhase::Defenses;
+  if(CoreUnlocked()) {
+   if(phase!=MissionPhase::Core) {
+    coreVulnerabilityTicks=120; coreWindowCooldown=210; bossAttackCooldown=75;
+    audio.Emit(tick,AudioCue::BossVulnerable);
+   }
+   phase=MissionPhase::Core;
+  } else if(std::none_of(drones.begin(),drones.end(),[](const Enemy&e){return e.alive;})) phase=MissionPhase::Defenses;
   else phase=MissionPhase::Drones;
+ }
+ void UpdateBoss(){
+  if(!CoreUnlocked()) return;
+  if(coreVulnerabilityTicks>0) --coreVulnerabilityTicks;
+  else if(coreWindowCooldown>0) --coreWindowCooldown;
+  else { coreVulnerabilityTicks=90; coreWindowCooldown=210; audio.Emit(tick,AudioCue::BossVulnerable); }
+  if(bossTelegraphTicks>0) {
+   --bossTelegraphTicks;
+   if(bossTelegraphTicks==0) {
+    const V3 origin{8,8,1.2f}; const V3 aim=Direction(origin,player);
+    const float base=std::atan2(aim.y,aim.x);
+    const int count=bossAttackPattern==0?5:(bossAttackPattern==1?8:3);
+    for(int i=0;i<count;++i) {
+     float angle=base;
+     if(bossAttackPattern==0) angle+=(-.72f+.36f*static_cast<float>(i));
+     else if(bossAttackPattern==1) angle=static_cast<float>(i)*.785398163f;
+     else angle+=(-.28f+.28f*static_cast<float>(i));
+     const float speed=bossAttackPattern==1?.105f:(bossDamageStage==0?.145f:.17f);
+     enemyShots.push_back({origin,{std::cos(angle)*speed,std::sin(angle)*speed,0},5.0f,12.0f,true,false});
+    }
+    Burst(origin,18,.12f,2); audio.Emit(tick,AudioCue::BossAttack);
+    bossAttackCooldown=std::max(105,180-bossDamageStage*25);
+   }
+  } else if(bossAttackCooldown>0) --bossAttackCooldown;
+  else { bossTelegraphTicks=45; bossAttackPattern=(bossAttackPattern+1)%3; audio.Emit(tick,AudioCue::BossTelegraph); }
  }
  void Restart(){*this=Game{};}
  void Step(float dx,float dy,bool fire,bool charge=false){
   if(state!=State::Playing||paused)return;
   ++tick; if(invulnerable>0)--invulnerable; if(fireCooldown>0)--fireCooldown;
+  UpdateBoss();
   float n=Length(dx,dy); if(n>1.0f){dx/=n;dy/=n;}
   velocity.x=(velocity.x+dx*.035f)*.88f; velocity.y=(velocity.y+dy*.035f)*.88f;
   float speed=Length(velocity.x,velocity.y); if(speed>.25f){velocity.x*=.25f/speed;velocity.y*=.25f/speed;}
@@ -96,6 +128,8 @@ struct Game {
    if(s.life<=0)continue;
    if(CoreVulnerable()&&std::hypot(s.p.x-8,s.p.y-8)<.9f){
     coreHp=std::max(0.0f,coreHp-s.damage*3.0f);s.life=0;score+=100;
+    const int nextStage=coreHp<=35.0f?2:(coreHp<=70.0f?1:0);
+    if(nextStage>bossDamageStage){bossDamageStage=nextStage;audio.Emit(tick,AudioCue::BossStage);Burst({8,8,1.2f},24,.18f,4);}
     Burst(s.p,14,.14f,2);audio.Emit(tick,AudioCue::FortressDamaged);continue;
    }
    auto hit=[&](std::vector<Enemy>& list,int points){
@@ -136,7 +170,7 @@ struct Game {
   for(auto&p:particles){p.p.x+=p.v.x;p.p.y+=p.v.y;p.v.x*=.94f;p.v.y*=.94f;p.life-=1.0f/60.0f;}
   particles.erase(std::remove_if(particles.begin(),particles.end(),[](const Particle&p){return p.life<=0;}),particles.end());
   energy=std::min(100.0f,energy+.08f);RefreshPhase();
-  if(coreHp<=0){state=State::Won;phase=MissionPhase::Complete;score+=5000;audio.Emit(tick,AudioCue::Victory);}
+  if(coreHp<=0){Burst({8,8,1.2f},64,.30f,1);bossTelegraphTicks=0;state=State::Won;phase=MissionPhase::Complete;score+=5000;audio.Emit(tick,AudioCue::BossDestroyed);audio.Emit(tick,AudioCue::Victory);}
  }
  void DamagePlayer(float damage){
   if(invulnerable>0||state!=State::Playing)return;
