@@ -17,14 +17,20 @@ This checklist is for a real interactive desktop session. A headless CI pass or 
 ## Launch and presentation
 
 - [ ] Application opens without a crash.
-- [ ] Title screen appears and all text is readable.
-- [ ] Enter opens the mission briefing.
-- [ ] Briefing explains the mission objectives and controls.
-- [ ] Enter starts Mission 1-1.
+- [ ] Black Swan Studios emblem and studio sound logo appear with fade.
+- [ ] Console-era geometric transition appears; no official Atari branding is used.
+- [ ] COTE title and original science-fiction subtitle are readable.
+- [ ] Enter starts the opening cinematic; automatic completion reaches the main menu.
+- [ ] Cinematic captions explain the fortress, pilot, defenses and escape objective.
+- [ ] Enter, Space or Escape skips the cinematic; replay works from the main menu.
+- [ ] Main-menu keyboard navigation and selection are clear; synthesized navigation cues play.
+- [ ] Instructions screen lists the actual keyboard/controller mappings and mission objectives.
+- [ ] Mission briefing is shown before Mission 1-1; instructions can be replayed from the menu.
+- [ ] Mission restart does not replay the studio intro or cinematic.
 - [ ] Window resize preserves the full logical presentation without clipping.
 - [ ] F11 enters and exits fullscreen.
 - [ ] Losing window focus automatically pauses gameplay; returning does not silently resume.
-- [ ] Escape behavior is correct on title, briefing, gameplay and pause screens.
+- [ ] Escape behavior is correct on studio intro, console intro, title, cinematic, menu, instructions, briefing, gameplay and pause screens.
 
 ## Gameplay
 
@@ -57,6 +63,7 @@ This checklist is for a real interactive desktop session. A headless CI pass or 
 - [ ] Controller left stick moves the ship.
 - [ ] Controller A fires.
 - [ ] Controller X charges.
+- [ ] Controller D-pad navigates the main menu; A confirms and B backs out.
 - [ ] Controller Start pauses/resumes and advances front-end screens.
 - [ ] Controller connected after launch is discovered.
 - [ ] Active controller removal is handled without a crash; another connected controller can be selected.
@@ -68,7 +75,12 @@ This checklist is for a real interactive desktop session. A headless CI pass or 
 ## Evidence
 
 Attach or link:
-- [ ] Title screen screenshot.
+- [ ] Black Swan Studios intro screenshot.
+- [ ] Console transition screenshot.
+- [ ] COTE title screenshot.
+- [ ] Opening cinematic screenshot.
+- [ ] Main menu screenshot.
+- [ ] Instructions screenshot.
 - [ ] Mission briefing screenshot.
 - [ ] Active gameplay/HUD screenshot.
 - [ ] Fortress core exposed screenshot.
