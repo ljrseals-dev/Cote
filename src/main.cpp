@@ -81,6 +81,90 @@ static bool Render(const Game&g,const std::string&path){
  auto png=EncodePng(im);return png&&WriteFile(path,png.value()).ok();
 }
 static bool Test(const char*name,bool ok){std::cout<<(ok?"PASS ":"FAIL ")<<name<<"\n";return ok;}
+static void StepAcceptancePilot(Game& game,int tick) {
+ float dx=std::cos(static_cast<float>(tick)*.031f);
+ float dy=std::sin(static_cast<float>(tick)*.043f);
+ const bool boss=game.CoreUnlocked();
+ if(boss) {
+  const float ox=game.player.x-8.0f,oy=game.player.y-8.0f;
+  const float distance=std::max(.001f,std::hypot(ox,oy));
+  if(distance>2.8f){dx=-ox/distance;dy=-oy/distance;}
+  else {dx=-oy/distance;dy=ox/distance;}
+ }
+ float avoidX=0,avoidY=0;
+ for(const auto& shot:game.enemyShots) {
+  const float x=game.player.x-shot.p.x,y=game.player.y-shot.p.y;
+  const float distance=std::hypot(x,y);
+  if(distance>0.05f&&distance<2.4f) {
+   const float weight=(2.4f-distance)/(distance*distance);
+   avoidX+=x*weight;avoidY+=y*weight;
+  }
+ }
+ dx+=avoidX*1.4f;dy+=avoidY*1.4f;
+ const bool charge=boss&&(tick%55<30);
+ game.Step(dx,dy,!charge,charge);
+}
+static bool SameReplay(const Game& a,const Game& b) {
+ if(a.tick!=b.tick||a.score!=b.score||a.lives!=b.lives||a.playerHp!=b.playerHp||
+    a.coreHp!=b.coreHp||a.player.x!=b.player.x||a.player.y!=b.player.y||
+    a.phase!=b.phase||a.state!=b.state||a.drones.size()!=b.drones.size()||
+    a.defenses.size()!=b.defenses.size())return false;
+ for(size_t i=0;i<a.drones.size();++i)
+  if(a.drones[i].alive!=b.drones[i].alive||a.drones[i].hp!=b.drones[i].hp||
+     a.drones[i].p.x!=b.drones[i].p.x||a.drones[i].p.y!=b.drones[i].p.y)return false;
+ for(size_t i=0;i<a.defenses.size();++i)
+  if(a.defenses[i].alive!=b.defenses[i].alive||a.defenses[i].hp!=b.defenses[i].hp)return false;
+ return true;
+}
+static bool AcceptancePlaythrough() {
+ bool ok=true;
+ FrontEnd screen=FrontEnd::Studio;int frame=0,menu=0;bool instructionsToMission=false,running=true;
+ size_t audioCursor=0;Game flow;
+ auto dispatch=[&](FrontendCommand command){
+  return HandleFrontendCommand(command,screen,frame,menu,instructionsToMission,running,flow,0,audioCursor);
+ };
+ bool route=dispatch(FrontendCommand::Advance)&&screen==FrontEnd::ConsoleIntro;
+ route=route&&dispatch(FrontendCommand::Confirm)&&screen==FrontEnd::Title;
+ route=route&&dispatch(FrontendCommand::Confirm)&&screen==FrontEnd::Cinematic;
+ route=route&&dispatch(FrontendCommand::Back)&&screen==FrontEnd::MainMenu;
+ route=route&&dispatch(FrontendCommand::Confirm)&&screen==FrontEnd::Briefing;
+ route=route&&dispatch(FrontendCommand::Advance)&&screen==FrontEnd::Instructions&&instructionsToMission;
+ route=route&&dispatch(FrontendCommand::Confirm)&&screen==FrontEnd::Playing&&!instructionsToMission;
+ route=route&&dispatch(FrontendCommand::Pause)&&screen==FrontEnd::Paused&&flow.paused;
+ route=route&&dispatch(FrontendCommand::Advance)&&screen==FrontEnd::Playing&&!flow.paused;
+ ok&=Test("runtime opening, menu, instructions, briefing, pause and resume route",route);
+
+ Game victory;
+ int victoryTicks=0;
+ for(;victoryTicks<36000&&victory.state==State::Playing;++victoryTicks)
+  StepAcceptancePilot(victory,victoryTicks);
+ const bool won=victory.state==State::Won&&victory.phase==MissionPhase::Complete&&victory.bossDamageStage>=2;
+ ok&=Test("normal player inputs clear defenses and defeat all boss stages",won);
+ FrontEnd victoryScreen=ResolveGameplayScreen(FrontEnd::Playing,victory);
+ bool victoryRestart=won&&victoryScreen==FrontEnd::Victory&&
+  HandleFrontendCommand(FrontendCommand::Confirm,victoryScreen,frame,menu,instructionsToMission,running,victory,0,audioCursor)&&
+  victoryScreen==FrontEnd::Playing&&victory.state==State::Playing&&victory.lives==3&&victory.score==0;
+ ok&=Test("victory presentation restarts through production dispatcher",victoryRestart);
+
+ Game defeat;int defeatTicks=0;
+ for(;defeatTicks<12000&&defeat.state==State::Playing;++defeatTicks)defeat.Step(0,0,false);
+ FrontEnd defeatScreen=ResolveGameplayScreen(FrontEnd::Playing,defeat);
+ const bool lost=defeat.state==State::Lost&&defeatScreen==FrontEnd::Defeat;
+ ok&=Test("ordinary hostile simulation can defeat a stationary player",lost);
+ bool defeatRestart=lost&&HandleFrontendCommand(FrontendCommand::Confirm,defeatScreen,frame,menu,instructionsToMission,running,defeat,0,audioCursor)&&
+  defeatScreen==FrontEnd::Playing&&defeat.state==State::Playing&&defeat.lives==3&&defeat.score==0;
+ ok&=Test("defeat presentation restarts through production dispatcher",defeatRestart);
+
+ Game replayA,replayB;
+ for(int i=0;i<1800&&replayA.state==State::Playing;++i) {
+  const float x=std::sin(static_cast<float>(i)*.037f),y=std::cos(static_cast<float>(i)*.029f);
+  replayA.Step(x,y,(i%3)==0);replayB.Step(x,y,(i%3)==0);
+ }
+ ok&=Test("full simulation replay is deterministic for identical player inputs",SameReplay(replayA,replayB));
+ std::cout<<"acceptance_ticks victory="<<victoryTicks<<" defeat="<<defeatTicks
+          <<" replay="<<replayA.tick<<"\n";
+ return ok;
+}
 static bool SelfTest(){
  bool ok=true;
  const int directions[8][2]={{1,0},{-1,0},{0,1},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}};
@@ -204,6 +288,7 @@ static bool SelfTest(){
 }
 int main(int argc,char**argv){using namespace cote;
  if(argc>1&&std::string(argv[1])=="--self-test")return SelfTest()?0:1;
+ if(argc>1&&std::string(argv[1])=="--acceptance-playthrough")return AcceptancePlaythrough()?0:1;
  if(argc>1&&std::string(argv[1])=="--screenshot"){Game g;for(int i=0;i<48;++i)g.Step(.6f,.45f,i%3==0);std::string p=argc>2?argv[2]:"cote-mission-1-1.png";if(!Render(g,p)){std::cerr<<"screenshot render failed\n";return 2;}std::cout<<"screenshot="<<p<<" tick="<<g.tick<<" core_hp="<<g.coreHp<<"\n";return 0;}
  if(argc>1&&std::string(argv[1])=="--smoke-test"){Game smoke;return smoke.state==State::Playing&&smoke.lives==3?0:1;}
  Game g;
