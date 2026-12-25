@@ -18,6 +18,14 @@ An original science-fiction arcade action prototype inspired by classic fortress
 
 This is an actively developed arcade vertical slice, not a finished commercial release. The opening, effects and looping score use original procedural SDL artwork and synthesized audio; it is Jaguar-inspired, not an Atari product or compatibility claim. Human hardware-controller verification, audible-output testing and independent desktop playtesting remain outstanding.
 
+## Linux desktop release package
+The CI push workflow creates a Linux x86-64 tarball containing the executable,
+launch/dependency instructions, README and human playtest checklist. It publishes
+SHA-256 checksums for the executable and archive. SDL2 is a system runtime
+dependency and is not statically bundled. The package is a CI artifact, not an
+installer or a claim of cross-platform support. Run `./cote --version` to display
+the application version and source revision embedded at build time.
+
 ## Build
 ```sh
 git clone https://github.com/ljrseals-dev/Cote.git
@@ -26,9 +34,11 @@ cd Cote
 cmake -S . -B build -DCOTE_ENGINE_INCLUDE_DIR=../game-engine-files/include
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
+./build/cote --version
 ./build/cote --acceptance-playthrough
 ./build/cote
 ./build/cote --screenshot mission-1-1.png
+./build/cote --screenshot-gallery screenshots
 ```
 CI pins the engine to `0199c71d0f620583e7d008612c5dce312208aaec`. CPU/software rendering only; no GPU or Atari Jaguar compatibility claim.
 

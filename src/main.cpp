@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
+#include <functional>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -79,6 +81,49 @@ static bool Render(const Game&g,const std::string&path){
  const auto&rgba=fb.value().Color();
  for(size_t i=0,j=0;i<rgba.size();i+=4,j+=3){im.rgb[j]=ue::pipeline::ToByte(ue::pipeline::LinearToSrgb(rgba[i]));im.rgb[j+1]=ue::pipeline::ToByte(ue::pipeline::LinearToSrgb(rgba[i+1]));im.rgb[j+2]=ue::pipeline::ToByte(ue::pipeline::LinearToSrgb(rgba[i+2]));}
  auto png=EncodePng(im);return png&&WriteFile(path,png.value()).ok();
+}
+static bool CaptureGallery(const std::string& directory) {
+ std::error_code ec;
+ std::filesystem::create_directories(directory,ec);
+ if(ec){std::cerr<<"cannot create screenshot directory: "<<ec.message()<<"\n";return false;}
+ SDL_Surface* surface=SDL_CreateRGBSurfaceWithFormat(0,1280,720,32,SDL_PIXELFORMAT_RGBA32);
+ if(!surface){std::cerr<<"screenshot surface creation failed: "<<SDL_GetError()<<"\n";return false;}
+ SDL_Renderer* renderer=SDL_CreateSoftwareRenderer(surface);
+ if(!renderer){std::cerr<<"screenshot renderer creation failed: "<<SDL_GetError()<<"\n";SDL_FreeSurface(surface);return false;}
+ bool ok=true;
+ auto save=[&](const std::string& name,const std::function<void()>& draw){
+  draw(); SDL_RenderPresent(renderer);
+  std::vector<Uint8> rgba((size_t)1280*720*4);
+  if(SDL_RenderReadPixels(renderer,nullptr,SDL_PIXELFORMAT_RGBA32,rgba.data(),1280*4)!=0){
+   std::cerr<<"screenshot readback failed for "<<name<<": "<<SDL_GetError()<<"\n";ok=false;return;
+  }
+  Image8 image;image.width=1280;image.height=720;image.rgb.resize((size_t)1280*720*3);
+  for(size_t src=0,dst=0;src<rgba.size();src+=4,dst+=3){
+   image.rgb[dst]=rgba[src];image.rgb[dst+1]=rgba[src+1];image.rgb[dst+2]=rgba[src+2];
+  }
+  auto png=EncodePng(image);
+  const std::string path=(std::filesystem::path(directory)/(name+".png")).string();
+  if(!png||!WriteFile(path,png.value()).ok()){std::cerr<<"PNG write failed: "<<path<<"\n";ok=false;return;}
+  std::cout<<"screenshot="<<path<<"\n";
+ };
+ Game gameplay;for(int i=0;i<48;++i)gameplay.Step(.6f,.45f,i%3==0);
+ Game boss;for(auto& enemy:boss.drones)enemy.alive=false;for(auto& defense:boss.defenses)defense.alive=false;
+ boss.RefreshPhase();boss.bossTelegraphTicks=22;
+ Game victory;victory.state=State::Won;victory.phase=MissionPhase::Complete;victory.coreHp=0;
+ Game defeat;defeat.state=State::Lost;defeat.lives=0;
+ save("01-studio", [&]{DrawStudio(renderer,90);});
+ save("02-console-transition", [&]{DrawConsoleIntro(renderer,75);});
+ save("03-title", [&]{DrawTitle(renderer,45);});
+ save("04-opening-cinematic", [&]{DrawCinematic(renderer,320);});
+ save("05-main-menu", [&]{DrawMainMenu(renderer,90,0);});
+ save("06-instructions", [&]{DrawInstructions(renderer);});
+ save("07-mission-briefing", [&]{DrawBriefing(renderer);});
+ save("08-gameplay", [&]{DrawFrame(renderer,gameplay,48);});
+ save("09-boss-encounter", [&]{DrawFrame(renderer,boss,120);});
+ save("10-victory", [&]{DrawFrame(renderer,victory,120);DrawOverlay(renderer,FrontEnd::Victory);});
+ save("11-defeat", [&]{DrawFrame(renderer,defeat,120);DrawOverlay(renderer,FrontEnd::Defeat);});
+ SDL_DestroyRenderer(renderer);SDL_FreeSurface(surface);
+ return ok;
 }
 static bool Test(const char*name,bool ok){std::cout<<(ok?"PASS ":"FAIL ")<<name<<"\n";return ok;}
 static void StepAcceptancePilot(Game& game,int tick) {
@@ -287,8 +332,13 @@ static bool SelfTest(){
 }
 }
 int main(int argc,char**argv){using namespace cote;
+ if(argc>1&&std::string(argv[1])=="--version"){
+  std::cout<<"COTE "<<COTE_VERSION<<" ("<<COTE_BUILD_REVISION<<")\n";
+  return 0;
+ }
  if(argc>1&&std::string(argv[1])=="--self-test")return SelfTest()?0:1;
  if(argc>1&&std::string(argv[1])=="--acceptance-playthrough")return AcceptancePlaythrough()?0:1;
+ if(argc>1&&std::string(argv[1])=="--screenshot-gallery"){std::string p=argc>2?argv[2]:"cote-screenshots";return CaptureGallery(p)?0:1;}
  if(argc>1&&std::string(argv[1])=="--screenshot"){Game g;for(int i=0;i<48;++i)g.Step(.6f,.45f,i%3==0);std::string p=argc>2?argv[2]:"cote-mission-1-1.png";if(!Render(g,p)){std::cerr<<"screenshot render failed\n";return 2;}std::cout<<"screenshot="<<p<<" tick="<<g.tick<<" core_hp="<<g.coreHp<<"\n";return 0;}
  if(argc>1&&std::string(argv[1])=="--smoke-test"){Game smoke;return smoke.state==State::Playing&&smoke.lives==3?0:1;}
  Game g;
