@@ -2,7 +2,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <fstream>
+#include <filesystem>
 #include <memory>
+#include <string>
 #include <vector>
 #include "animation/animation.hpp"
 #include "core/math.hpp"
@@ -15,6 +18,15 @@ enum class EnemyKind { Patrol, Pursuit, Interceptor, Turret, Elite };
 struct Enemy { V3 p; float hp=2.0f,phase=0.0f,cooldown=0.0f; bool alive=true; EnemyKind kind=EnemyKind::Pursuit; };
 enum class State { Playing, Won, Lost };
 enum class MissionPhase { Drones, Defenses, Core, Complete };
+inline const char* BossName(int mission) {
+ switch(std::clamp(mission,1,5)) {
+  case 1:return "FORTRESS WARDEN";
+  case 2:return "ASHEN SENTINEL";
+  case 3:return "ORBITAL EXECUTOR";
+  case 4:return "VOID REAVER";
+  default:return "CITADEL OVERLORD";
+ }
+}
 enum class AudioCue { PlayerFire, ChargedFire, EnemyFire, EnemyDestroyed, DefenseDestroyed, PlayerDamaged, FortressDamaged, BossTelegraph, BossAttack, BossVulnerable, BossStage, BossDestroyed, Victory, Defeat };
 struct AudioEvent { int tick=0; AudioCue cue=AudioCue::PlayerFire; };
 struct DeterministicAudioBackend { std::vector<AudioEvent> events; void Emit(int at,AudioCue cue){events.push_back({at,cue});} };
@@ -49,6 +61,7 @@ struct Game {
  }
  void ConfigureMission() {
   mission=std::clamp(mission,1,5);
+  bossAttackPattern=(mission-1)%5;
   if(mission==1)return;
   const float enemyHp=2.0f+static_cast<float>(mission-1)*.65f;
   const float turretHp=5.0f+static_cast<float>(mission-1)*1.1f;
@@ -93,6 +106,58 @@ struct Game {
  void Restart(){BeginMission(1,true);}
  void RestartCurrentMission(){BeginMission(mission,false);}
  void AdvanceMission(){if(mission<5)BeginMission(mission+1,false);}
+ bool SaveProgress(const std::string& path) const {
+  // Reject invalid in-memory state rather than persisting a save that cannot be loaded.
+  if(mission<1||mission>5||score<0||lives<1||lives>3||
+     !std::isfinite(playerHp)||playerHp<=0||playerHp>100||
+     !std::isfinite(energy)||energy<0||energy>100)return false;
+
+  // Write beside the destination, then rename. On filesystems with atomic rename
+  // replacement this prevents a crash from leaving a partially-written save.
+  const std::filesystem::path destination(path);
+  std::filesystem::path temporary=destination;
+  temporary += ".tmp";
+  std::ofstream out(temporary,std::ios::binary|std::ios::trunc);
+  if(!out)return false;
+  out<<"COTE_SAVE 1\n"<<mission<<' '<<score<<' '<<lives<<' '<<playerHp<<' '<<energy<<'\n';
+  out.flush();
+  if(!out.good()){
+   out.close();
+   std::error_code cleanupError;
+   std::filesystem::remove(temporary,cleanupError);
+   return false;
+  }
+  out.close();
+  if(out.fail()){
+   std::error_code cleanupError;
+   std::filesystem::remove(temporary,cleanupError);
+   return false;
+  }
+  std::error_code renameError;
+  std::filesystem::rename(temporary,destination,renameError);
+  if(renameError){
+   std::error_code cleanupError;
+   std::filesystem::remove(temporary,cleanupError);
+   return false;
+  }
+  return true;
+ }
+ bool LoadProgress(const std::string& path) {
+  std::ifstream in(path,std::ios::binary);
+  std::string magic;int version=0,m=0,savedScore=0,savedLives=0;
+  float savedHp=0,savedEnergy=0;
+  if(!(in>>magic>>version)||magic!="COTE_SAVE"||version!=1||
+     !(in>>m>>savedScore>>savedLives>>savedHp>>savedEnergy))return false;
+  // Accept trailing whitespace only. Extra tokens, truncation, NaN and infinity
+  // must not silently become a partially trusted campaign restore.
+  in>>std::ws;
+  if(in.peek()!=std::char_traits<char>::eof()||
+     m<1||m>5||savedScore<0||savedLives<1||savedLives>3||
+     !std::isfinite(savedHp)||savedHp<=0||savedHp>100||
+     !std::isfinite(savedEnergy)||savedEnergy<0||savedEnergy>100)return false;
+  BeginMission(m,true);score=savedScore;lives=savedLives;playerHp=savedHp;energy=savedEnergy;
+  return true;
+ }
  void Burst(const V3& at,int count,float speed,std::uint8_t kind) {
   for(int i=0;i<count;++i) {
    const float angle=static_cast<float>(i)*2.39996323f+static_cast<float>(tick)*.017f;
@@ -131,20 +196,27 @@ struct Game {
    if(bossTelegraphTicks==0) {
     const V3 origin{8,8,1.2f}; const V3 aim=Direction(origin,player);
     const float base=std::atan2(aim.y,aim.x);
-    const int count=(bossAttackPattern==0?5:(bossAttackPattern==1?8:3))+std::min(3,mission-1);
+    int count=5+std::min(3,mission-1);
+    if(bossAttackPattern==1)count=8+std::min(4,mission-1);
+    else if(bossAttackPattern==2)count=3+std::min(6,mission-1);
+    else if(bossAttackPattern==3)count=mission>=4?8:4;
+    else if(bossAttackPattern==4)count=10+mission;
     for(int i=0;i<count;++i) {
      float angle=base;
      if(bossAttackPattern==0) angle+=(-.72f+.36f*static_cast<float>(i));
-     else if(bossAttackPattern==1) angle=static_cast<float>(i)*.785398163f;
-     else angle+=(-.28f+.28f*static_cast<float>(i));
-     const float speed=(bossAttackPattern==1?.105f:(bossDamageStage==0?.145f:.17f))*(1.0f+.055f*static_cast<float>(mission-1));
+     else if(bossAttackPattern==1) angle=static_cast<float>(i)*6.283185307f/static_cast<float>(count);
+     else if(bossAttackPattern==2) angle+=(-.28f+.28f*static_cast<float>(i));
+     else if(bossAttackPattern==3) angle=static_cast<float>(i%4)*1.570796327f+(i>=4?.785398163f:0.0f);
+     else angle=static_cast<float>(i)*6.283185307f/static_cast<float>(count)+static_cast<float>(tick)*.025f;
+     const float baseSpeed=bossAttackPattern==1?.105f:(bossAttackPattern==4?.16f:(bossDamageStage==0?.145f:.17f));
+     const float speed=baseSpeed*(1.0f+.055f*static_cast<float>(mission-1));
      enemyShots.push_back({origin,{std::cos(angle)*speed,std::sin(angle)*speed,0},5.0f,12.0f+2.0f*static_cast<float>(mission-1),true,false});
     }
     Burst(origin,18,.12f,2); audio.Emit(tick,AudioCue::BossAttack);
     bossAttackCooldown=std::max(62,180-bossDamageStage*25-(mission-1)*15);
    }
   } else if(bossAttackCooldown>0) --bossAttackCooldown;
-  else { bossTelegraphTicks=45; bossAttackPattern=(bossAttackPattern+1)%3; audio.Emit(tick,AudioCue::BossTelegraph); }
+  else { bossTelegraphTicks=45; bossAttackPattern=(bossAttackPattern+1)%5; audio.Emit(tick,AudioCue::BossTelegraph); }
  }
 
  void Step(float dx,float dy,bool fire,bool charge=false){

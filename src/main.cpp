@@ -278,9 +278,31 @@ static bool SelfTest(){
    missionFive.drones.size()==8&&missionFive.defenses.size()==5);
  ok&=Test("campaign difficulty scales enemy and final-core durability",
    missionFive.drones.front().hp>missionTwo.drones.front().hp&&missionFive.coreHp>missionTwo.coreHp);
+ ok&=Test("five boss identities and attack profiles are distinct",
+   std::string(BossName(1))!=BossName(2)&&std::string(BossName(2))!=BossName(3)&&
+   std::string(BossName(3))!=BossName(4)&&std::string(BossName(4))!=BossName(5)&&
+   missionTwo.bossAttackPattern==1&&missionFive.bossAttackPattern==4);
  Game transition;transition.score=1234;transition.AdvanceMission();
  ok&=Test("campaign transition preserves score and resets mission simulation",
    transition.mission==2&&transition.score==1234&&transition.tick==0&&transition.state==State::Playing);
+ Game saved;saved.BeginMission(4,true);saved.score=9876;saved.lives=2;saved.playerHp=67.5f;saved.energy=42.0f;
+ const std::string savePath="cote-campaign-selftest.sav";
+ const bool saveWritten=saved.SaveProgress(savePath);
+ Game loaded;const bool saveLoaded=loaded.LoadProgress(savePath);
+ std::error_code saveError;std::filesystem::remove(savePath,saveError);
+ ok&=Test("campaign save and resume restores mission, score and pilot resources",
+   saveWritten&&saveLoaded&&loaded.mission==4&&loaded.score==9876&&loaded.lives==2&&
+   loaded.playerHp==67.5f&&loaded.energy==42.0f);
+ ok&=Test("campaign save records reject malformed versions",
+   [&](){std::ofstream bad(savePath);bad<<"COTE_SAVE 99\n";bad.close();Game invalid;bool rejected=!invalid.LoadProgress(savePath);std::error_code ec;std::filesystem::remove(savePath,ec);return rejected;}());
+ auto rejectsSave=[&](const std::string& payload){
+  {std::ofstream bad(savePath,std::ios::binary|std::ios::trunc);bad<<payload;}
+  Game invalid;invalid.score=321;const bool rejected=!invalid.LoadProgress(savePath)&&invalid.score==321;
+  std::error_code ec;std::filesystem::remove(savePath,ec);return rejected;
+ };
+ ok&=Test("campaign save rejects truncated payloads",rejectsSave("COTE_SAVE 1\n4 9876 2 67.5"));
+ ok&=Test("campaign save rejects trailing untrusted data",rejectsSave("COTE_SAVE 1\n4 9876 2 67.5 42\nEXTRA"));
+ ok&=Test("campaign save rejects non-finite pilot values",rejectsSave("COTE_SAVE 1\n4 9876 2 nan 42\n"));
  Game unlock;for(auto&e:unlock.drones)e.alive=false;for(auto&e:unlock.defenses)e.alive=false;unlock.RefreshPhase();
  unlock.shots.push_back({{8,8,.7f},{0,0,0},1,40,false,true});unlock.Step(0,0,false);
  ok&=Test("core unlock and core damage",unlock.CoreVulnerable()&&unlock.coreHp<100);
@@ -327,6 +349,8 @@ static bool SelfTest(){
  ok&=Test("keyboard and controller share canonical navigation mapping",
    MapKeyboardCommand(SDLK_UP)==FrontendCommand::Up&&MapControllerCommand(SDL_CONTROLLER_BUTTON_DPAD_UP)==FrontendCommand::Up&&
    MapKeyboardCommand(SDLK_DOWN)==FrontendCommand::Down&&MapControllerCommand(SDL_CONTROLLER_BUTTON_DPAD_DOWN)==FrontendCommand::Down);
+ ok&=Test("save and resume keyboard shortcuts map to campaign commands",
+   MapKeyboardCommand(SDLK_F5)==FrontendCommand::Save&&MapKeyboardCommand(SDLK_F9)==FrontendCommand::Load);
  ok&=Test("keyboard confirm and controller A share canonical mapping",
    MapKeyboardCommand(SDLK_RETURN)==FrontendCommand::Confirm&&MapControllerCommand(SDL_CONTROLLER_BUTTON_A)==FrontendCommand::Confirm);
  ok&=Test("controller Start and keyboard confirm map to supported advance actions",

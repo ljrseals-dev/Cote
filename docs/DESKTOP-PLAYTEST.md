@@ -66,10 +66,18 @@ This checklist is for a real interactive desktop session. A headless CI pass or 
 - [ ] Mission 3 uses its distinct Orbital Ruins palette and enemy/defense formation.
 - [ ] Mission 4 uses its distinct Void Intercept palette and enemy/defense formation.
 - [ ] Mission 5 uses its distinct Citadel palette, highest encounter density and final boss difficulty.
+- [ ] Mission 1 boss is identified as Fortress Warden and uses its fan/radial attack profile.
+- [ ] Mission 2 boss is identified as Ashen Sentinel and begins with its radial profile.
+- [ ] Mission 3 boss is identified as Orbital Executor and begins with its aimed-spread profile.
+- [ ] Mission 4 boss is identified as Void Reaver and begins with its cross-volley profile.
+- [ ] Mission 5 final boss is identified as Citadel Overlord and begins with its rotating spiral volley.
 - [ ] Every mission requires clearing its own drones and defensive installations before its boss core becomes vulnerable.
 - [ ] Every boss has readable telegraphs, attack patterns, vulnerability windows and damage stages.
 - [ ] Mission victory advances to the next briefing without resetting campaign score.
 - [ ] Current-mission restart resets the encounter while preserving campaign score.
+- [ ] F5 writes a versioned campaign save containing mission, score, lives, hull and energy.
+- [ ] F9 resumes the saved mission from its beginning and restores saved campaign/pilot values.
+- [ ] Invalid or unsupported save files are rejected without corrupting the current run.
 - [ ] Fifth mission victory displays CAMPAIGN COMPLETE and reaches original credits.
 - [ ] Credits return to the main menu; New Campaign resets progression.
 - [ ] Defeat and retry work on missions 1 through 5.
