@@ -117,7 +117,11 @@ inline void PlayAudioCue(SDL_AudioDeviceID device, AudioCue cue) {
     const double wave=std::sin(6.283185307179586*frequency*sweep*t);
     samples[static_cast<size_t>(i)]=static_cast<Sint16>(wave*envelope*5200.0);
   }
-  SDL_QueueAudio(device,samples.data(),static_cast<Uint32>(samples.size()*sizeof(Sint16)));
+  // Keep latency bounded if a device stalls or gameplay emits a burst of cues.
+  const Uint32 queued=SDL_GetQueuedAudioSize(device);
+  if(queued>static_cast<Uint32>(sampleRate*sizeof(Sint16)/2))return;
+  if(SDL_QueueAudio(device,samples.data(),static_cast<Uint32>(samples.size()*sizeof(Sint16)))!=0)
+    SDL_ClearQueuedAudio(device);
 }
 inline void DrawPanel(SDL_Renderer* r,int x,int y,int w,int h) {
   Fill(r,x,y,w,h,8,18,34);
@@ -256,7 +260,14 @@ inline int RunWindow(Game& game) {
   if(!renderer){SDL_Log("Renderer creation failed: %s",SDL_GetError());SDL_DestroyWindow(window);if(audioDevice!=0)SDL_CloseAudioDevice(audioDevice);SDL_Quit();return 2;}
   SDL_RenderSetLogicalSize(renderer,1280,720);
   SDL_GameController* controller=nullptr;
-  for(int i=0;i<SDL_NumJoysticks();++i)if(SDL_IsGameController(i)){controller=SDL_GameControllerOpen(i);if(controller)break;}
+  auto openFirstController=[&](){
+    if(controller)return;
+    for(int i=0;i<SDL_NumJoysticks();++i)if(SDL_IsGameController(i)){
+      controller=SDL_GameControllerOpen(i);
+      if(controller)break;
+    }
+  };
+  openFirstController();
   bool running=true,fullscreen=false; FrontEnd screen=FrontEnd::Title; int frame=0; size_t audioCursor=0;
   Uint64 previous=SDL_GetPerformanceCounter();double accumulator=0.0;const double step=1.0/60.0;
   auto startMission=[&](){game.Restart();game.paused=false;audioCursor=0;screen=FrontEnd::Playing;};
@@ -264,6 +275,15 @@ inline int RunWindow(Game& game) {
     SDL_Event event;
     while(SDL_PollEvent(&event)) {
       if(event.type==SDL_QUIT)running=false;
+      if(event.type==SDL_WINDOWEVENT&&event.window.event==SDL_WINDOWEVENT_FOCUS_LOST&&screen==FrontEnd::Playing){
+        screen=FrontEnd::Paused;game.paused=true;
+      }
+      if(event.type==SDL_CONTROLLERDEVICEADDED&&!controller)
+        controller=SDL_GameControllerOpen(event.cdevice.which);
+      if(event.type==SDL_CONTROLLERDEVICEREMOVED&&controller&&
+         SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller))==event.cdevice.which){
+        SDL_GameControllerClose(controller);controller=nullptr;openFirstController();
+      }
       if(event.type==SDL_KEYDOWN&&!event.key.repeat) {
         const SDL_Keycode key=event.key.keysym.sym;
         if(key==SDLK_ESCAPE) {
