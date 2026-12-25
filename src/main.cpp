@@ -82,8 +82,8 @@ static bool SelfTest(){
  Game bounds;for(int i=0;i<1000;++i)bounds.Step(-1,-1,false);
  ok&=Test("world boundary enforcement",bounds.player.x>=-10&&bounds.player.y>=-10);
  Game fire;for(int i=0;i<16;++i)fire.Step(0,0,true);
- ok&=Test("primary weapon cooldown and firing",!fire.shots.empty()||fire.tick>0);
- Game patrol;V3 before=patrol.drones[0].p;for(int i=0;i<60;++i)patrol.Step(0,0,false);
+ ok&=Test("primary weapon cooldown and firing",fire.shots.size()>=1);
+ Game charge;for(int i=0;i<30;++i)charge.Step(0,0,false,true);charge.Step(0,0,false,false);\n ok&=Test("charged energy attack",std::any_of(charge.shots.begin(),charge.shots.end(),[](const Shot&s){return s.charged;}));\n Game patrol;V3 before=patrol.drones[0].p;for(int i=0;i<60;++i)patrol.Step(0,0,false);
  ok&=Test("patrol behavior",std::hypot(patrol.drones[0].p.x-before.x,patrol.drones[0].p.y-before.y)>.01f);
  Game pursuit;V3 pursueBefore=pursuit.drones[1].p;for(int i=0;i<60;++i)pursuit.Step(0,0,false);
  ok&=Test("pursuit behavior",std::hypot(pursuit.drones[1].p.x-pursueBefore.x,pursuit.drones[1].p.y-pursueBefore.y)>.01f);
@@ -104,7 +104,7 @@ static bool SelfTest(){
  ok&=Test("player defeat",defeat.state==State::Lost);
  Game replayA,replayB;for(int i=0;i<240;++i){float x=(i%3)-1,y=(i%5)-2;replayA.Step(x,y,i%4==0);replayB.Step(x,y,i%4==0);}
  ok&=Test("deterministic replay",replayA.tick==replayB.tick&&replayA.score==replayB.score&&replayA.player.x==replayB.player.x&&replayA.coreHp==replayB.coreHp);
- Game restart;restart.score=100;restart.Restart();
+ Game pause;pause.paused=true;pause.Step(1,0,false);\n ok&=Test("pause freezes simulation",pause.tick==0&&pause.player.x==-8);pause.paused=false;pause.Step(1,0,false);\n ok&=Test("resume advances simulation",pause.tick==1&&pause.player.x>-8);\n Game restart;restart.score=100;restart.Restart();
  ok&=Test("restart resets mission state",restart.score==0&&restart.lives==3&&restart.coreHp==100);
  return ok;
 }
@@ -112,11 +112,11 @@ static bool SelfTest(){
 int main(int argc,char**argv){using namespace cote;
  if(argc>1&&std::string(argv[1])=="--self-test")return SelfTest()?0:1;
  if(argc>1&&std::string(argv[1])=="--screenshot"){Game g;for(int i=0;i<48;++i)g.Step(.6f,.45f,i%3==0);std::string p=argc>2?argv[2]:"cote-mission-1-1.png";if(!Render(g,p)){std::cerr<<"screenshot render failed\n";return 2;}std::cout<<"screenshot="<<p<<" tick="<<g.tick<<" core_hp="<<g.coreHp<<"\n";return 0;}
- Game g;bool paused=false;std::cout<<"COTE // MISSION 1-1: THE ALIEN FORTRESS\nW/A/S/D move, F fire, C charge, P pause, R restart, Q quit.\n";
+ Game g;std::cout<<"COTE // MISSION 1-1: THE ALIEN FORTRESS\nW/A/S/D move, F fire, C charge, P pause, R restart, Q quit.\n";
  char c;while(std::cin>>c&&c!='q'&&c!='Q'){
-  if(c=='p'||c=='P'){paused=!paused;std::cout<<(paused?"PAUSED\n":"RESUMED\n");continue;}
-  if(c=='r'||c=='R'){g.Restart();paused=false;std::cout<<"MISSION RESTARTED\n";continue;}
-  if(!paused){float x=0,y=0;if(c=='a'||c=='A')x=-1;if(c=='d'||c=='D')x=1;if(c=='w'||c=='W')y=1;if(c=='s'||c=='S')y=-1;g.Step(x,y,c=='f'||c=='F',c=='c'||c=='C');}
+  if(c=='p'||c=='P'){g.paused=!g.paused;std::cout<<(g.paused?"PAUSED\n":"RESUMED\n");continue;}
+  if(c=='r'||c=='R'){g.Restart();std::cout<<"MISSION RESTARTED\n";continue;}
+  if(!g.paused){float x=0,y=0;if(c=='a'||c=='A')x=-1;if(c=='d'||c=='D')x=1;if(c=='w'||c=='W')y=1;if(c=='s'||c=='S')y=-1;g.Step(x,y,c=='f'||c=='F',c=='c'||c=='C');}
   std::cout<<"tick "<<g.tick<<" score "<<g.score<<" shields "<<g.playerHp<<" lives "<<g.lives<<" energy "<<g.energy<<" core "<<g.coreHp<<"% ";
   std::cout<<(g.phase==MissionPhase::Drones?"DRONES":g.phase==MissionPhase::Defenses?"DEFENSES":g.phase==MissionPhase::Core?"CORE EXPOSED":"COMPLETE")<<"\n";
   if(g.state!=State::Playing)std::cout<<(g.state==State::Won?"FORTRESS DESTROYED — VICTORY\n":"SHIP LOST — GAME OVER\n");
