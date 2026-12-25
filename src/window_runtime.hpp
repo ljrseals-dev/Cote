@@ -9,7 +9,7 @@
 #include "gameplay.hpp"
 
 namespace cote {
-enum class FrontEnd { Studio, ConsoleIntro, Title, MainMenu, Cinematic, Instructions, Briefing, Playing, Paused, Victory, Defeat };
+enum class FrontEnd { Studio, ConsoleIntro, Title, MainMenu, Cinematic, Instructions, Briefing, Playing, Paused, Victory, Defeat, Credits };
 inline FrontEnd AdvancePresentation(FrontEnd state,int frame) {
   if(state==FrontEnd::Studio&&frame>=180)return FrontEnd::ConsoleIntro;
   if(state==FrontEnd::ConsoleIntro&&frame>=150)return FrontEnd::Title;
@@ -17,7 +17,7 @@ inline FrontEnd AdvancePresentation(FrontEnd state,int frame) {
   return state;
 }
 inline FrontEnd SkipCinematic(){return FrontEnd::MainMenu;}
-inline int MoveMenuSelection(int selected,int delta){return (selected+delta+4)%4;}
+inline int MoveMenuSelection(int selected,int delta){return (selected+delta+5)%5;}
 inline void PlayPresentationTone(SDL_AudioDeviceID device,int frequency,int milliseconds);
 enum class FrontendCommand { None, Up, Down, Confirm, Back, Skip, Advance, Pause, Restart, ReturnTitle };
 inline FrontendCommand MapKeyboardCommand(SDL_Keycode key) {
@@ -46,7 +46,7 @@ inline FrontendCommand MapControllerCommand(Uint8 button) {
 inline bool HandleFrontendCommand(FrontendCommand command,FrontEnd& screen,int& frame,
     int& menuIndex,bool& instructionsToMission,bool& running,Game& game,
     SDL_AudioDeviceID audioDevice,size_t& audioCursor) {
-  auto startMission=[&](){game.Restart();game.paused=false;audioCursor=0;screen=FrontEnd::Playing;frame=0;};
+  auto startMission=[&](){game.RestartCurrentMission();game.paused=false;audioCursor=0;screen=FrontEnd::Playing;frame=0;};
   switch(screen) {
     case FrontEnd::Studio:
       if(command==FrontendCommand::Advance||command==FrontendCommand::Confirm||command==FrontendCommand::Back){screen=FrontEnd::ConsoleIntro;frame=0;return true;}
@@ -63,10 +63,11 @@ inline bool HandleFrontendCommand(FrontendCommand command,FrontEnd& screen,int& 
       if(command==FrontendCommand::Down){menuIndex=MoveMenuSelection(menuIndex,1);PlayPresentationTone(audioDevice,590,85);return true;}
       if(command==FrontendCommand::Back){screen=FrontEnd::Title;return true;}
       if(command==FrontendCommand::Confirm||command==FrontendCommand::Advance) {
-        if(menuIndex==0)screen=FrontEnd::Briefing;
+        if(menuIndex==0){game.Restart();screen=FrontEnd::Briefing;}
         else if(menuIndex==1)screen=FrontEnd::Instructions;
         else if(menuIndex==2){screen=FrontEnd::Cinematic;frame=0;}
-        else screen=FrontEnd::Title;
+        else if(menuIndex==3)screen=FrontEnd::Title;
+        else screen=FrontEnd::Credits;
         return true;
       }
       break;
@@ -81,20 +82,32 @@ inline bool HandleFrontendCommand(FrontendCommand command,FrontEnd& screen,int& 
         return true;
       }
       break;
+    case FrontEnd::Credits:
+      if(command==FrontendCommand::Back||command==FrontendCommand::Confirm||command==FrontendCommand::Advance){screen=FrontEnd::MainMenu;frame=0;return true;}
+      break;
     case FrontEnd::Briefing:
       if(command==FrontendCommand::Back){screen=FrontEnd::MainMenu;return true;}
       if(command==FrontendCommand::Confirm||command==FrontendCommand::Advance){instructionsToMission=true;screen=FrontEnd::Instructions;return true;}
       break;
     case FrontEnd::Playing:
       if(command==FrontendCommand::Pause||command==FrontendCommand::Advance||command==FrontendCommand::Back){screen=FrontEnd::Paused;game.paused=true;return true;}
-      if(command==FrontendCommand::Restart){startMission();return true;}
+      if(command==FrontendCommand::Restart){game.RestartCurrentMission();game.paused=false;audioCursor=0;frame=0;return true;}
       break;
     case FrontEnd::Paused:
       if(command==FrontendCommand::Pause||command==FrontendCommand::Advance||command==FrontendCommand::Confirm||command==FrontendCommand::Back){screen=FrontEnd::Playing;game.paused=false;return true;}
-      if(command==FrontendCommand::Restart){startMission();return true;}
+      if(command==FrontendCommand::Restart){game.RestartCurrentMission();game.paused=false;audioCursor=0;frame=0;return true;}
       if(command==FrontendCommand::ReturnTitle){screen=FrontEnd::Title;game.paused=true;return true;}
       break;
-    case FrontEnd::Victory: case FrontEnd::Defeat:
+    case FrontEnd::Victory:
+      if(command==FrontendCommand::Restart){startMission();return true;}
+      if(command==FrontendCommand::Confirm||command==FrontendCommand::Advance){
+        if(game.mission<5){game.AdvanceMission();screen=FrontEnd::Briefing;instructionsToMission=true;frame=0;}
+        else {screen=FrontEnd::Credits;frame=0;}
+        return true;
+      }
+      if(command==FrontendCommand::Back||command==FrontendCommand::ReturnTitle){screen=FrontEnd::Title;game.paused=true;return true;}
+      break;
+    case FrontEnd::Defeat:
       if(command==FrontendCommand::Restart||command==FrontendCommand::Advance||command==FrontendCommand::Confirm){startMission();return true;}
       if(command==FrontendCommand::Back||command==FrontendCommand::ReturnTitle){screen=FrontEnd::Title;game.paused=true;return true;}
       break;
@@ -293,7 +306,7 @@ inline std::vector<Sint16> BuildOriginalMusicSamples(FrontEnd screen,uint64_t fi
     {const int notes[8]={53,60,65,60,56,63,68,63};std::copy(notes,notes+8,root);}
   else if(screen==FrontEnd::Playing||screen==FrontEnd::Paused)
     {const int notes[8]={40,47,52,55,43,50,55,59};std::copy(notes,notes+8,root);}
-  else if(screen==FrontEnd::Victory)
+  else if(screen==FrontEnd::Victory||screen==FrontEnd::Credits)
     {const int notes[8]={60,67,64,72,60,67,72,76};std::copy(notes,notes+8,root);}
   else if(screen==FrontEnd::Defeat)
     {const int notes[8]={50,57,53,60,50,57,53,58};std::copy(notes,notes+8,root);}
@@ -316,7 +329,7 @@ inline std::vector<Sint16> BuildOriginalMusicSamples(FrontEnd screen,uint64_t fi
 }
 inline bool UsesBackgroundMusic(FrontEnd screen) {
   return screen==FrontEnd::Cinematic||screen==FrontEnd::MainMenu||
-    screen==FrontEnd::Instructions||screen==FrontEnd::Briefing||
+    screen==FrontEnd::Instructions||screen==FrontEnd::Briefing||screen==FrontEnd::Credits||
     screen==FrontEnd::Playing||screen==FrontEnd::Paused||
     screen==FrontEnd::Victory||screen==FrontEnd::Defeat;
 }
@@ -476,9 +489,9 @@ inline void DrawCinematic(SDL_Renderer* r,int frame) {
 }
 inline void DrawTitle(SDL_Renderer* r,int frame);
 inline void DrawMainMenu(SDL_Renderer* r,int frame,int selected) {
-  DrawTitle(r,frame); DrawPanel(r,820,150,360,420);
-  const char* items[]={"MISSION BRIEFING","INSTRUCTIONS","REPLAY CINEMATIC","TITLE PRESENTATION"};
-  for(int i=0;i<4;++i){bool active=i==selected;if(active)Fill(r,845,220+i*76,310,48,92,28,48);
+  DrawTitle(r,frame); DrawPanel(r,820,130,360,470);
+  const char* items[]={"NEW CAMPAIGN","INSTRUCTIONS","REPLAY CINEMATIC","TITLE PRESENTATION","CREDITS"};
+  for(int i=0;i<5;++i){bool active=i==selected;if(active)Fill(r,845,220+i*76,310,48,92,28,48);
     DrawText(r,items[i],865,236+i*76,1,active?255:165,active?225:190,active?175:210);}
   DrawText(r,"D-PAD / UP-DOWN SELECT   A / ENTER CONFIRM",835,520,1,175,195,215);
 }
@@ -520,17 +533,32 @@ inline void DrawTitle(SDL_Renderer* r,int frame) {
   DrawText(r,"WASD / ARROWS MOVE  SPACE FIRE  C CHARGE",144,514,1,175,205,220);
   DrawText(r,"F11 FULLSCREEN  ESC QUIT",144,542,1,135,170,190);
 }
-inline void DrawBriefing(SDL_Renderer* r) {
+inline void DrawBriefing(SDL_Renderer* r,const Game* game=nullptr) {
   DrawTitle(r,0);
+  const int mission=game?game->mission:1;
   DrawPanel(r,260,170,760,390);
   DrawText(r,"MISSION BRIEFING",310,210,3,110,245,205);
-  DrawText(r,"HOSTILE DRONES ARE GUARDING THE FORTRESS.",310,286,1,210,225,235);
-  DrawText(r,"DESTROY ALL DRONES TO REACH THE DEFENSE GRID.",310,322,1,210,225,235);
-  DrawText(r,"ELIMINATE THREE INSTALLATIONS TO EXPOSE CORE.",310,358,1,210,225,235);
-  DrawText(r,"HOLD C TO CHARGE  RELEASE TO FIRE.",310,394,1,210,225,235);
+  DrawText(r,"MISSION "+std::to_string(mission)+" / 5",310,250,2,255,175,190);
+  const char* environments[]={"FORTRESS APPROACH","ASHEN DEFENSE GRID","ORBITAL RUINS","VOID INTERCEPT","THE CITADEL"};
+  DrawText(r,environments[std::clamp(mission-1,0,4)],310,282,2,130,220,245);
+  DrawText(r,"HOSTILE FORMATIONS ARE GUARDING THE FORTRESS.",310,326,1,210,225,235);
+  DrawText(r,"CLEAR THE WAVES AND DESTROY THE DEFENSE GRID.",310,358,1,210,225,235);
+  DrawText(r,"EXPOSE THE CORE AND SURVIVE ITS ATTACK PHASES.",310,390,1,210,225,235);
   DrawText(r,"ENTER / START CONTINUES TO FLIGHT MANUAL",310,478,2,255,220,140);
 }
-inline void DrawOverlay(SDL_Renderer* r,FrontEnd screen) {
+inline void DrawCredits(SDL_Renderer* r) {
+  SDL_SetRenderDrawColor(r,2,6,18,255);SDL_RenderClear(r);
+  DrawPanel(r,170,95,940,530);
+  DrawText(r,"COTE CAMPAIGN COMPLETE",300,135,3,100,255,195);
+  DrawText(r,"BLACK SWAN STUDIOS",365,225,3,220,230,240);
+  DrawText(r,"DESIGNED AND BUILT AS AN ORIGINAL ARCADE EXPERIENCE",260,295,1,170,210,230);
+  DrawText(r,"ART / CODE / MUSIC: BLACK SWAN STUDIOS",330,335,2,255,185,155);
+  DrawText(r,"WITH THANKS TO THE OPEN SOURCE ENGINE COMMUNITY",260,395,1,180,205,225);
+  DrawText(r,"AIDS-RELATED WORK IN AFRICA AND ASIA: INTENDED MISSION",245,455,1,180,235,205);
+  DrawText(r,"NO DONATION OR PARTNERSHIP IS IMPLIED BY THIS CREDIT.",270,485,1,155,185,205);
+  DrawText(r,"ENTER / ESC TO RETURN TO THE MAIN MENU",350,560,2,255,220,145);
+}
+inline void DrawOverlay(SDL_Renderer* r,FrontEnd screen,const Game* game=nullptr) {
   SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
   SDL_SetRenderDrawColor(r,0,0,0,190);
   SDL_Rect shade{0,0,1280,720}; SDL_RenderFillRect(r,&shade);
@@ -542,8 +570,9 @@ inline void DrawOverlay(SDL_Renderer* r,FrontEnd screen) {
     DrawText(r,"R RESTART   Q TITLE",410,420,2,255,205,140);
   } else if(screen==FrontEnd::Victory) {
     DrawText(r,"FORTRESS DESTROYED",370,260,3,100,255,190);
-    DrawText(r,"MISSION 1-1 COMPLETE",400,330,2,220,235,245);
-    DrawText(r,"R REPLAY   ENTER TITLE",390,420,2,255,220,140);
+    DrawText(r,game&&game->mission>=5?"CAMPAIGN COMPLETE":"MISSION COMPLETE",400,330,2,220,235,245);
+    if(game)DrawText(r,"MISSION "+std::to_string(game->mission)+" / 5",500,365,1,170,205,225);
+    DrawText(r,game&&game->mission>=5?"ENTER CREDITS":"ENTER NEXT MISSION",390,420,2,255,220,140);
   } else {
     DrawText(r,"SHIP LOST",500,260,4,255,105,125);
     DrawText(r,"MISSION FAILED",455,330,2,220,235,245);
@@ -660,10 +689,11 @@ inline int RunWindow(Game& game) {
     else if(screen==FrontEnd::MainMenu)DrawMainMenu(renderer,frame,menuIndex);
     else if(screen==FrontEnd::Cinematic)DrawCinematic(renderer,frame);
     else if(screen==FrontEnd::Instructions)DrawInstructions(renderer);
-    else if(screen==FrontEnd::Briefing)DrawBriefing(renderer);
+    else if(screen==FrontEnd::Briefing)DrawBriefing(renderer,&game);
+    else if(screen==FrontEnd::Credits)DrawCredits(renderer);
     else {
       DrawFrame(renderer,game,frame);
-      if(screen==FrontEnd::Paused||screen==FrontEnd::Victory||screen==FrontEnd::Defeat)DrawOverlay(renderer,screen);
+      if(screen==FrontEnd::Paused||screen==FrontEnd::Victory||screen==FrontEnd::Defeat)DrawOverlay(renderer,screen,&game);
     }
     if(screen==FrontEnd::Studio)DrawFade(renderer,frame,180);
     else if(screen==FrontEnd::ConsoleIntro)DrawFade(renderer,frame,150);
@@ -673,7 +703,7 @@ inline int RunWindow(Game& game) {
       screen==FrontEnd::Title?"COTE // THE ALIEN FORTRESS":screen==FrontEnd::MainMenu?"COTE // MAIN MENU":
       screen==FrontEnd::Cinematic?"COTE // OPENING CINEMATIC":screen==FrontEnd::Instructions?"COTE // FLIGHT MANUAL":screen==FrontEnd::Briefing?"COTE // MISSION BRIEFING":
       screen==FrontEnd::Paused?"COTE // PAUSED":screen==FrontEnd::Victory?"COTE // MISSION COMPLETE":
-      screen==FrontEnd::Defeat?"COTE // MISSION FAILED":"COTE // MISSION 1-1";
+      screen==FrontEnd::Defeat?"COTE // MISSION FAILED":screen==FrontEnd::Credits?"COTE // CREDITS":"COTE // CAMPAIGN";
     SDL_SetWindowTitle(window,title);SDL_RenderPresent(renderer);++frame;
   }
   if(controller)SDL_GameControllerClose(controller);
