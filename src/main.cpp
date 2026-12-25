@@ -108,6 +108,7 @@ static bool SelfTest(){
  ok&=Test("core unlock and core damage",unlock.CoreVulnerable()&&unlock.coreHp<100);
  Game damage;damage.DamagePlayer(25);
  ok&=Test("player damage and invulnerability",damage.playerHp==75&&damage.invulnerable>0);
+ ok&=Test("deterministic damage particle burst",damage.particles.size()==12&&damage.particles.front().life>0);
  Game audioTest;audioTest.Step(0,0,true);
  ok&=Test("deterministic audio event backend",!audioTest.audio.events.empty()&&audioTest.audio.events.front().cue==AudioCue::PlayerFire);
  Game respawn;respawn.playerHp=1;respawn.DamagePlayer(5);
