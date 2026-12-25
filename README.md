@@ -4,11 +4,13 @@ An original science-fiction arcade action prototype inspired by classic fortress
 
 ## Vertical slice
 - Deterministic fixed-tick movement and world bounds.
-- Hostile drone pursuit, projectiles, collisions, shields/lives and score.
-- Destructible fortress core, victory/defeat and restart.
+- Eight-direction acceleration/deceleration, patrol/pursuit/interceptor/elite enemies, enemy fire, projectiles, collision, shields/lives and score.
+- Three destructible defensive installations; fortress core remains locked until all hostile units and installations are destroyed.
+- Charged energy attack, deterministic wing animation, screen-space HUD, pause/resume, victory/defeat and restart.
+- Deterministic audio-event interface/test backend; native device playback and original audio assets are not yet integrated.
 - Elevated diagonal battlefield rendered by the pinned CPU software 3D renderer from `ljrseals-dev/game-engine-files`.
 - Gameplay acceptance executable and PNG screenshot capture.
-- Terminal controls: W/A/S/D move, F fire, P pause, R restart, Q quit.
+- Terminal controls: W/A/S/D move, F fire, C charge, P pause, R restart, Q quit.
 
 This is an early playable slice, not a finished commercial game. Native window/input/audio integration remains future work.
 
