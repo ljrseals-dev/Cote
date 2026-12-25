@@ -113,7 +113,8 @@ static bool SelfTest(){
  ok&=Test("defensive installation destruction",!turretTest.defenses[0].alive);
  Game phaseTest;for(auto&e:phaseTest.drones)e.alive=false;phaseTest.RefreshPhase();
  bool defensePhase=phaseTest.phase==MissionPhase::Defenses;
- for(auto&e:phaseTest.defenses)e.alive=false;phaseTest.RefreshPhase();
+ for(auto&e:phaseTest.defenses)e.alive=false;
+ phaseTest.RefreshPhase();
  ok&=Test("mission progression advances through defenses to core",defensePhase&&phaseTest.phase==MissionPhase::Core);
  Game unlock;for(auto&e:unlock.drones)e.alive=false;for(auto&e:unlock.defenses)e.alive=false;unlock.RefreshPhase();
  unlock.shots.push_back({{8,8,.7f},{0,0,0},1,40,false,true});unlock.Step(0,0,false);
