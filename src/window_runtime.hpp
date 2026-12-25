@@ -317,6 +317,7 @@ inline void DrawCinematic(SDL_Renderer* r,int frame) {
   DrawText(r,captions[scene],130,600,2,220,230,242);
   DrawText(r,"ENTER / SPACE / ESC  SKIP CINEMATIC",420,690,1,255,195,145);
 }
+inline void DrawTitle(SDL_Renderer* r,int frame);
 inline void DrawMainMenu(SDL_Renderer* r,int frame,int selected) {
   DrawTitle(r,frame); DrawPanel(r,820,150,360,420);
   const char* items[]={"MISSION BRIEFING","INSTRUCTIONS","REPLAY CINEMATIC","TITLE PRESENTATION"};
@@ -330,7 +331,7 @@ inline void DrawInstructions(SDL_Renderer* r) {
   DrawText(r,"MISSION: DESTROY DRONES, THEN DEFENSES, THEN THE FORTRESS CORE.",115,165,1,235,225,210);
   DrawText(r,"KEYBOARD: WASD / ARROWS MOVE   SPACE OR F FIRE   HOLD C CHARGE.",115,210,1,195,220,235);
   DrawText(r,"P PAUSE   ENTER CONFIRM   ESC BACK   R RESTART MISSION.",115,245,1,195,220,235);
-  DrawText(r,"CONTROLLER: LEFT STICK / D-PAD MOVE   A PRIMARY FIRE   X CHARGED FIRE.",115,300,1,195,220,235);
+  DrawText(r,"CONTROLLER: LEFT STICK MOVE   A PRIMARY FIRE   X CHARGED FIRE.",115,300,1,195,220,235);
   DrawText(r,"START PAUSE / CONFIRM   B BACK. SDL GAME-CONTROLLER MAPPING REQUIRED.",115,335,1,195,220,235);
   DrawText(r,"WEAPONS: PRIMARY SHOTS FIRE ON COOLDOWN. HOLD C / X TO CHARGE;",115,390,1,195,220,235);
   DrawText(r,"RELEASE AFTER CHARGING TO FIRE A HEAVY PROJECTILE.",115,420,1,195,220,235);
@@ -446,7 +447,6 @@ inline int RunWindow(Game& game) {
           else if(menuIndex==2){screen=FrontEnd::Cinematic;frame=0;}else screen=FrontEnd::Title;
         }
         else if(screen==FrontEnd::Cinematic&&(key==SDLK_SPACE||key==SDLK_RETURN))screen=FrontEnd::MainMenu;
-        else if(screen==FrontEnd::Instructions&&key==SDLK_RETURN)screen=FrontEnd::Briefing;
         else if(screen==FrontEnd::Briefing&&key==SDLK_RETURN)startMission();
         else if(screen==FrontEnd::Playing&&key==SDLK_p){screen=FrontEnd::Paused;game.paused=true;}
         else if(screen==FrontEnd::Paused&&(key==SDLK_p||key==SDLK_RETURN)){screen=FrontEnd::Playing;game.paused=false;}
