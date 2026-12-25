@@ -128,6 +128,8 @@ static bool SelfTest(){
  Game bossWindow;for(auto&e:bossWindow.drones)e.alive=false;for(auto&e:bossWindow.defenses)e.alive=false;bossWindow.RefreshPhase();
  for(int i=0;i<121;++i)bossWindow.Step(0,0,false);
  ok&=Test("boss vulnerability window closes between attacks",!bossWindow.CoreVulnerable());
+ bossWindow.shots.push_back({{8,8,.7f},{0,0,0},1,20,false,true});bossWindow.Step(0,0,false);
+ ok&=Test("shielded boss rejects damage outside vulnerability windows",bossWindow.coreHp==100);
  Game bossStage;for(auto&e:bossStage.drones)e.alive=false;for(auto&e:bossStage.defenses)e.alive=false;bossStage.RefreshPhase();bossStage.coreHp=72;
  bossStage.shots.push_back({{8,8,.7f},{0,0,0},1,1,false,true});bossStage.Step(0,0,false);
  ok&=Test("boss damage advances a visible damage stage",bossStage.bossDamageStage==1);
