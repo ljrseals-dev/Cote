@@ -19,7 +19,7 @@ inline FrontEnd AdvancePresentation(FrontEnd state,int frame) {
 inline FrontEnd SkipCinematic(){return FrontEnd::MainMenu;}
 inline int MoveMenuSelection(int selected,int delta){return (selected+delta+5)%5;}
 inline void PlayPresentationTone(SDL_AudioDeviceID device,int frequency,int milliseconds);
-enum class FrontendCommand { None, Up, Down, Confirm, Back, Skip, Advance, Pause, Restart, ReturnTitle };
+enum class FrontendCommand { None, Up, Down, Confirm, Back, Skip, Advance, Pause, Restart, ReturnTitle, Save, Load };
 inline FrontendCommand MapKeyboardCommand(SDL_Keycode key) {
   switch(key) {
     case SDLK_UP: case SDLK_w: return FrontendCommand::Up;
@@ -30,6 +30,8 @@ inline FrontendCommand MapKeyboardCommand(SDL_Keycode key) {
     case SDLK_p: return FrontendCommand::Pause;
     case SDLK_r: return FrontendCommand::Restart;
     case SDLK_q: return FrontendCommand::ReturnTitle;
+    case SDLK_F5: return FrontendCommand::Save;
+    case SDLK_F9: return FrontendCommand::Load;
     default: return FrontendCommand::None;
   }
 }
@@ -90,10 +92,14 @@ inline bool HandleFrontendCommand(FrontendCommand command,FrontEnd& screen,int& 
       if(command==FrontendCommand::Confirm||command==FrontendCommand::Advance){instructionsToMission=true;screen=FrontEnd::Instructions;return true;}
       break;
     case FrontEnd::Playing:
+      if(command==FrontendCommand::Save)return game.SaveProgress("cote-campaign.sav");
+      if(command==FrontendCommand::Load){if(game.LoadProgress("cote-campaign.sav")){game.paused=false;audioCursor=game.audio.events.size();frame=0;return true;}return false;}
       if(command==FrontendCommand::Pause||command==FrontendCommand::Advance||command==FrontendCommand::Back){screen=FrontEnd::Paused;game.paused=true;return true;}
       if(command==FrontendCommand::Restart){game.RestartCurrentMission();game.paused=false;audioCursor=0;frame=0;return true;}
       break;
     case FrontEnd::Paused:
+      if(command==FrontendCommand::Save)return game.SaveProgress("cote-campaign.sav");
+      if(command==FrontendCommand::Load){if(game.LoadProgress("cote-campaign.sav")){screen=FrontEnd::Playing;game.paused=false;audioCursor=game.audio.events.size();frame=0;return true;}return false;}
       if(command==FrontendCommand::Pause||command==FrontendCommand::Advance||command==FrontendCommand::Confirm||command==FrontendCommand::Back){screen=FrontEnd::Playing;game.paused=false;return true;}
       if(command==FrontendCommand::Restart){game.RestartCurrentMission();game.paused=false;audioCursor=0;frame=0;return true;}
       if(command==FrontendCommand::ReturnTitle){screen=FrontEnd::Title;game.paused=true;return true;}
@@ -441,6 +447,7 @@ inline void DrawFrame(SDL_Renderer* r, const Game& game, int frame) {
   DrawText(r,"CORE",934,52,1,190,205,220); DrawBar(r,982,50,250,game.coreHp,244,70,118);
   DrawText(r,game.CoreVulnerable()?"CORE EXPOSED":"CORE SHIELDED",934,76,1,game.CoreVulnerable()?255:180,game.CoreVulnerable()?120:185,game.CoreVulnerable()?160:205);
   DrawText(r,"BOSS STAGE: "+std::to_string(game.bossDamageStage+1),934,90,1,255,175,195);
+  DrawText(r,BossName(game.mission),934,166,1,255,185,195);
   if(game.bossTelegraphTicks>0) DrawText(r,"ATTACK INCOMING",934,151,1,255,90,120);
   DrawText(r,game.phase==MissionPhase::Drones?"OBJECTIVE: CLEAR DRONES":game.phase==MissionPhase::Defenses?"OBJECTIVE: DESTROY DEFENSES":"OBJECTIVE: DESTROY CORE",934,100,1,205,220,230);
   const auto dronesLeft=std::count_if(game.drones.begin(),game.drones.end(),[](const Enemy&e){return e.alive;});
@@ -508,6 +515,7 @@ inline void DrawInstructions(SDL_Renderer* r) {
   DrawText(r,"KEYBOARD CONTROLS",115,260,2,110,245,210);
   DrawText(r,"WASD / ARROWS MOVE   SPACE OR F PRIMARY FIRE   HOLD C TO CHARGE.",115,290,1,195,220,235);
   DrawText(r,"P PAUSE   ENTER CONFIRM   ESC BACK / PAUSE   R RESTART MISSION.",115,315,1,195,220,235);
+  DrawText(r,"F5 SAVE CAMPAIGN   F9 RESUME SAVED MISSION",115,330,1,195,220,235);
   DrawText(r,"CONTROLLER: LEFT STICK MOVE   A PRIMARY FIRE   X CHARGED FIRE.",115,350,1,195,220,235);
   DrawText(r,"D-PAD NAVIGATES MENUS   A FIRE / CONFIRM   X CHARGE.",115,375,1,195,220,235);
   DrawText(r,"START ADVANCES / CONFIRMS / PAUSES   B BACK / SKIP CINEMATIC.",115,395,1,195,220,235);
@@ -541,6 +549,7 @@ inline void DrawBriefing(SDL_Renderer* r,const Game* game=nullptr) {
   DrawPanel(r,260,170,760,390);
   DrawText(r,"MISSION BRIEFING",310,210,3,110,245,205);
   DrawText(r,"MISSION "+std::to_string(mission)+" / 5",310,250,2,255,175,190);
+  DrawText(r,BossName(mission),310,310,2,255,185,195);
   const char* environments[]={"FORTRESS APPROACH","ASHEN DEFENSE GRID","ORBITAL RUINS","VOID INTERCEPT","THE CITADEL"};
   DrawText(r,environments[std::clamp(mission-1,0,4)],310,282,2,130,220,245);
   DrawText(r,"HOSTILE FORMATIONS ARE GUARDING THE FORTRESS.",310,326,1,210,225,235);
