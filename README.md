@@ -26,6 +26,7 @@ cd Cote
 cmake -S . -B build -DCOTE_ENGINE_INCLUDE_DIR=../game-engine-files/include
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
+./build/cote --acceptance-playthrough
 ./build/cote
 ./build/cote --screenshot mission-1-1.png
 ```
