@@ -10,6 +10,14 @@
 
 namespace cote {
 enum class FrontEnd { Studio, ConsoleIntro, Title, MainMenu, Cinematic, Instructions, Briefing, Playing, Paused, Victory, Defeat };
+inline FrontEnd AdvancePresentation(FrontEnd state,int frame) {
+  if(state==FrontEnd::Studio&&frame>=180)return FrontEnd::ConsoleIntro;
+  if(state==FrontEnd::ConsoleIntro&&frame>=150)return FrontEnd::Title;
+  if(state==FrontEnd::Cinematic&&frame>=600)return FrontEnd::MainMenu;
+  return state;
+}
+inline FrontEnd SkipCinematic(){return FrontEnd::MainMenu;}
+inline int MoveMenuSelection(int selected,int delta){return (selected+delta+4)%4;}
 inline int ScreenX(float x) { return 640 + static_cast<int>(x * 25.0f); }
 inline int ScreenY(float y) { return 360 - static_cast<int>(y * 25.0f); }
 inline void Fill(SDL_Renderer* r, int x, int y, int w, int h, Uint8 red, Uint8 green, Uint8 blue) {
@@ -451,7 +459,7 @@ inline int RunWindow(Game& game) {
         if(key==SDLK_ESCAPE) {
           if(screen==FrontEnd::Studio)screen=FrontEnd::ConsoleIntro;
           else if(screen==FrontEnd::ConsoleIntro)screen=FrontEnd::Title;
-          else if(screen==FrontEnd::Cinematic)screen=FrontEnd::MainMenu;
+          else if(screen==FrontEnd::Cinematic)screen=SkipCinematic();
           else if(screen==FrontEnd::Instructions)screen=instructionsToMission?FrontEnd::Briefing:FrontEnd::MainMenu;
           else if(screen==FrontEnd::Briefing)screen=FrontEnd::MainMenu;
           else if(screen==FrontEnd::MainMenu)screen=FrontEnd::Title;
@@ -462,13 +470,13 @@ inline int RunWindow(Game& game) {
           fullscreen=!fullscreen;SDL_SetWindowFullscreen(window,fullscreen?SDL_WINDOW_FULLSCREEN_DESKTOP:0);
         } else if((screen==FrontEnd::Studio||screen==FrontEnd::ConsoleIntro)&&key==SDLK_RETURN){screen=screen==FrontEnd::Studio?FrontEnd::ConsoleIntro:FrontEnd::Title;frame=0;}
         else if(screen==FrontEnd::Title&&key==SDLK_RETURN){screen=FrontEnd::Cinematic;frame=0;}
-        else if(screen==FrontEnd::MainMenu&&(key==SDLK_UP||key==SDLK_w))menuIndex=(menuIndex+3)%4;
-        else if(screen==FrontEnd::MainMenu&&(key==SDLK_DOWN||key==SDLK_s))menuIndex=(menuIndex+1)%4;
+        else if(screen==FrontEnd::MainMenu&&(key==SDLK_UP||key==SDLK_w))menuIndex=MoveMenuSelection(menuIndex,-1);
+        else if(screen==FrontEnd::MainMenu&&(key==SDLK_DOWN||key==SDLK_s))menuIndex=MoveMenuSelection(menuIndex,1);
         else if(screen==FrontEnd::MainMenu&&key==SDLK_RETURN){
           if(menuIndex==0)screen=FrontEnd::Briefing;else if(menuIndex==1)screen=FrontEnd::Instructions;
           else if(menuIndex==2){screen=FrontEnd::Cinematic;frame=0;}else screen=FrontEnd::Title;
         }
-        else if(screen==FrontEnd::Cinematic&&(key==SDLK_SPACE||key==SDLK_RETURN))screen=FrontEnd::MainMenu;
+        else if(screen==FrontEnd::Cinematic&&(key==SDLK_SPACE||key==SDLK_RETURN))screen=SkipCinematic();
         else if(screen==FrontEnd::Briefing&&key==SDLK_RETURN){instructionsToMission=true;screen=FrontEnd::Instructions;}
         else if(screen==FrontEnd::Instructions&&key==SDLK_RETURN){if(instructionsToMission){instructionsToMission=false;startMission();}else screen=FrontEnd::MainMenu;}
         else if(screen==FrontEnd::Playing&&key==SDLK_p){screen=FrontEnd::Paused;game.paused=true;}
@@ -481,14 +489,15 @@ inline int RunWindow(Game& game) {
       }
       if(event.type==SDL_CONTROLLERBUTTONDOWN) {
         if(screen==FrontEnd::Title&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){screen=FrontEnd::Cinematic;frame=0;}
-        else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_UP)menuIndex=(menuIndex+3)%4;
-        else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_DOWN)menuIndex=(menuIndex+1)%4;
+        else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_UP)menuIndex=MoveMenuSelection(menuIndex,-1);
+        else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_DOWN)menuIndex=MoveMenuSelection(menuIndex,1);
         else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_A){
           if(menuIndex==0)screen=FrontEnd::Briefing;else if(menuIndex==1)screen=FrontEnd::Instructions;
           else if(menuIndex==2){screen=FrontEnd::Cinematic;frame=0;}else screen=FrontEnd::Title;
         }
         else if(screen==FrontEnd::Instructions&&event.cbutton.button==SDL_CONTROLLER_BUTTON_B)screen=instructionsToMission?FrontEnd::Briefing:FrontEnd::MainMenu;
-        else if((screen==FrontEnd::Briefing||screen==FrontEnd::Cinematic)&&event.cbutton.button==SDL_CONTROLLER_BUTTON_B)screen=FrontEnd::MainMenu;
+        else if(screen==FrontEnd::Cinematic&&event.cbutton.button==SDL_CONTROLLER_BUTTON_B)screen=SkipCinematic();
+        else if(screen==FrontEnd::Briefing&&event.cbutton.button==SDL_CONTROLLER_BUTTON_B)screen=FrontEnd::MainMenu;
         else if(screen==FrontEnd::Briefing&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){instructionsToMission=true;screen=FrontEnd::Instructions;}
         else if(screen==FrontEnd::Instructions&&event.cbutton.button==SDL_CONTROLLER_BUTTON_A){if(instructionsToMission){instructionsToMission=false;startMission();}else screen=FrontEnd::MainMenu;}
         else if(screen==FrontEnd::Playing&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){screen=FrontEnd::Paused;game.paused=true;}
@@ -519,9 +528,8 @@ inline int RunWindow(Game& game) {
     accumulator+=static_cast<double>(now-previous)/static_cast<double>(SDL_GetPerformanceFrequency());previous=now;
     accumulator=std::min(accumulator,.20);
     while(accumulator>=step){
-      if(screen==FrontEnd::Studio&&frame>=180){screen=FrontEnd::ConsoleIntro;frame=0;}
-    else if(screen==FrontEnd::ConsoleIntro&&frame>=150){screen=FrontEnd::Title;frame=0;}
-    else if(screen==FrontEnd::Cinematic&&frame>=600){screen=FrontEnd::MainMenu;frame=0;}
+      const FrontEnd advanced=AdvancePresentation(screen,frame);
+    if(advanced!=screen){screen=advanced;frame=0;}
     if(screen==FrontEnd::Playing) {
         game.Step(dx,dy,fire,charge);
         while(audioCursor<game.audio.events.size())PlayAudioCue(audioDevice,game.audio.events[audioCursor++].cue);
