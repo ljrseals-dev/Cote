@@ -1,11 +1,14 @@
 #pragma once
 #include <SDL.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cctype>
 #include <string>
 #include "gameplay.hpp"
 
 namespace cote {
+enum class FrontEnd { Title, Briefing, Playing, Paused, Victory, Defeat };
 inline int ScreenX(float x) { return 640 + static_cast<int>(x * 25.0f); }
 inline int ScreenY(float y) { return 360 - static_cast<int>(y * 25.0f); }
 inline void Fill(SDL_Renderer* r, int x, int y, int w, int h, Uint8 red, Uint8 green, Uint8 blue) {
@@ -20,139 +23,251 @@ inline void Circle(SDL_Renderer* r, int cx, int cy, int radius, Uint8 red, Uint8
     SDL_RenderDrawLine(r, cx - half, cy + y, cx + half, cy + y);
   }
 }
+inline std::array<Uint8, 7> Glyph(char c) {
+  switch (static_cast<char>(std::toupper(static_cast<unsigned char>(c)))) {
+    case 'A': return {{14,17,17,31,17,17,17}};
+    case 'B': return {{30,17,17,30,17,17,30}};
+    case 'C': return {{14,17,16,16,16,17,14}};
+    case 'D': return {{30,17,17,17,17,17,30}};
+    case 'E': return {{31,16,16,30,16,16,31}};
+    case 'F': return {{31,16,16,30,16,16,16}};
+    case 'G': return {{14,17,16,23,17,17,15}};
+    case 'H': return {{17,17,17,31,17,17,17}};
+    case 'I': return {{14,4,4,4,4,4,14}};
+    case 'J': return {{7,2,2,2,18,18,12}};
+    case 'K': return {{17,18,20,24,20,18,17}};
+    case 'L': return {{16,16,16,16,16,16,31}};
+    case 'M': return {{17,27,21,21,17,17,17}};
+    case 'N': return {{17,25,21,19,17,17,17}};
+    case 'O': return {{14,17,17,17,17,17,14}};
+    case 'P': return {{30,17,17,30,16,16,16}};
+    case 'Q': return {{14,17,17,17,21,18,13}};
+    case 'R': return {{30,17,17,30,20,18,17}};
+    case 'S': return {{15,16,16,14,1,1,30}};
+    case 'T': return {{31,4,4,4,4,4,4}};
+    case 'U': return {{17,17,17,17,17,17,14}};
+    case 'V': return {{17,17,17,17,17,10,4}};
+    case 'W': return {{17,17,17,21,21,21,10}};
+    case 'X': return {{17,17,10,4,10,17,17}};
+    case 'Y': return {{17,17,10,4,4,4,4}};
+    case 'Z': return {{31,1,2,4,8,16,31}};
+    case '0': return {{14,17,19,21,25,17,14}};
+    case '1': return {{4,12,4,4,4,4,14}};
+    case '2': return {{14,17,1,2,4,8,31}};
+    case '3': return {{30,1,1,14,1,1,30}};
+    case '4': return {{2,6,10,18,31,2,2}};
+    case '5': return {{31,16,16,30,1,1,30}};
+    case '6': return {{14,16,16,30,17,17,14}};
+    case '7': return {{31,1,2,4,8,8,8}};
+    case '8': return {{14,17,17,14,17,17,14}};
+    case '9': return {{14,17,17,15,1,1,14}};
+    case '-': return {{0,0,0,31,0,0,0}};
+    case ':': return {{0,4,4,0,4,4,0}};
+    case '/': return {{1,2,2,4,8,8,16}};
+    case '.': return {{0,0,0,0,0,12,12}};
+    case '!': return {{4,4,4,4,4,0,4}};
+    case '>': return {{16,8,4,2,4,8,16}};
+    case '<': return {{1,2,4,8,4,2,1}};
+    case '+': return {{0,4,4,31,4,4,0}};
+    case '%': return {{17,2,4,8,17,0,0}};
+    default: return {{0,0,0,0,0,0,0}};
+  }
+}
+inline void DrawText(SDL_Renderer* r, const std::string& value, int x, int y, int scale,
+                     Uint8 red=190, Uint8 green=220, Uint8 blue=235) {
+  SDL_SetRenderDrawColor(r, red, green, blue, 255);
+  int cursor=x;
+  for(char c:value) {
+    if(c==' ') { cursor+=6*scale; continue; }
+    const auto rows=Glyph(c);
+    for(int yy=0;yy<7;++yy) for(int xx=0;xx<5;++xx)
+      if((rows[yy] & (1u << (4-xx)))!=0) {
+        SDL_Rect pixel{cursor+xx*scale,y+yy*scale,scale,scale};
+        SDL_RenderFillRect(r,&pixel);
+      }
+    cursor+=6*scale;
+  }
+}
 inline void DrawBar(SDL_Renderer* r, int x, int y, int width, float value, Uint8 red, Uint8 green, Uint8 blue) {
   Fill(r, x, y, width, 12, 22, 34, 49);
   Fill(r, x + 2, y + 2, static_cast<int>((width - 4) * std::clamp(value / 100.0f, 0.0f, 1.0f)), 8, red, green, blue);
 }
-inline void DrawWindowFrame(SDL_Renderer* r, const Game& game, int frame) {
-  SDL_SetRenderDrawColor(r, 5, 12, 28, 255);
-  SDL_RenderClear(r);
-  // Diagonal alien battlefield and subtle grid.
+inline void DrawPanel(SDL_Renderer* r,int x,int y,int w,int h) {
+  Fill(r,x,y,w,h,8,18,34);
+  SDL_SetRenderDrawColor(r,48,117,139,255);
+  SDL_Rect outline{x,y,w,h}; SDL_RenderDrawRect(r,&outline);
+  SDL_SetRenderDrawColor(r,27,68,88,255);
+  SDL_RenderDrawLine(r,x+12,y+2,x+w-12,y+2);
+}
+inline void DrawFrame(SDL_Renderer* r, const Game& game, int frame) {
+  SDL_SetRenderDrawColor(r, 5, 12, 28, 255); SDL_RenderClear(r);
   for (int x = 40; x < 1240; x += 50) {
-    SDL_SetRenderDrawColor(r, 18, 38, 55, 255);
-    SDL_RenderDrawLine(r, x, 40, x, 680);
+    SDL_SetRenderDrawColor(r, 18, 38, 55, 255); SDL_RenderDrawLine(r, x, 40, x, 680);
   }
   for (int y = 40; y < 680; y += 50) {
-    SDL_SetRenderDrawColor(r, 18, 38, 55, 255);
-    SDL_RenderDrawLine(r, 40, y, 1240, y);
+    SDL_SetRenderDrawColor(r, 18, 38, 55, 255); SDL_RenderDrawLine(r, 40, y, 1240, y);
   }
   Fill(r, 60, 55, 1160, 610, 12, 26, 40);
-  // Reapply the tactical grid above the field.
   SDL_SetRenderDrawColor(r, 23, 48, 64, 255);
   for (int x = 60; x < 1200; x += 50) SDL_RenderDrawLine(r, x, 55, x, 665);
   for (int y = 55; y < 665; y += 50) SDL_RenderDrawLine(r, 60, y, 1200, y);
-  // Fortress and defensive platforms.
-  Fill(r, ScreenX(8) - 78, ScreenY(8) - 78, 156, 156, 58, 28, 67);
-  Fill(r, ScreenX(8) - 45, ScreenY(8) - 45, 90, 90, 112, 38, 74);
-  Circle(r, ScreenX(8), ScreenY(8), 20, game.CoreVulnerable() ? 255 : 92, 48, 100);
+  Fill(r, ScreenX(8)-78, ScreenY(8)-78, 156, 156, 58, 28, 67);
+  Fill(r, ScreenX(8)-45, ScreenY(8)-45, 90, 90, 112, 38, 74);
+  Circle(r, ScreenX(8), ScreenY(8), 20, game.CoreVulnerable()?255:92, 48, 100);
   for (const auto& defense : game.defenses) if (defense.alive) {
-    Fill(r, ScreenX(defense.p.x) - 19, ScreenY(defense.p.y) - 19, 38, 38, 173, 48, 65);
+    Fill(r, ScreenX(defense.p.x)-19, ScreenY(defense.p.y)-19, 38, 38, 173, 48, 65);
     Circle(r, ScreenX(defense.p.x), ScreenY(defense.p.y), 8, 255, 128, 72);
   }
-  // Hostile units.
   for (const auto& enemy : game.drones) if (enemy.alive) {
-    const int radius = enemy.kind == EnemyKind::Elite ? 17 : 12;
-    Circle(r, ScreenX(enemy.p.x), ScreenY(enemy.p.y), radius, 244, 112, 48);
-    Circle(r, ScreenX(enemy.p.x), ScreenY(enemy.p.y), 4, 255, 220, 150);
+    const int radius=enemy.kind==EnemyKind::Elite?17:12;
+    Circle(r,ScreenX(enemy.p.x),ScreenY(enemy.p.y),radius,244,112,48);
+    Circle(r,ScreenX(enemy.p.x),ScreenY(enemy.p.y),4,255,220,150);
   }
-  // Player bolts and incoming fire.
   for (const auto& shot : game.shots)
-    Circle(r, ScreenX(shot.p.x), ScreenY(shot.p.y), shot.charged ? 8 : 4,
-           shot.charged ? 60 : 255, shot.charged ? 220 : 218, shot.charged ? 255 : 96);
+    Circle(r,ScreenX(shot.p.x),ScreenY(shot.p.y),shot.charged?8:4,
+      shot.charged?60:255,shot.charged?220:218,shot.charged?255:96);
   for (const auto& shot : game.enemyShots)
-    Circle(r, ScreenX(shot.p.x), ScreenY(shot.p.y), 5, 255, 55, 58);
-  // Player ship: animated wings and blinking damage feedback.
-  const int px = ScreenX(game.player.x), py = ScreenY(game.player.y);
-  const int flap = static_cast<int>(std::sin(frame * 0.22f) * 7.0f);
-  const bool visible = game.invulnerable == 0 || (frame / 5) % 2 == 0;
-  if (visible) {
-    SDL_SetRenderDrawColor(r, 68, 245, 190, 255);
-    SDL_RenderDrawLine(r, px - 24, py + 15 + flap, px, py - 20);
-    SDL_RenderDrawLine(r, px, py - 20, px + 24, py + 15 - flap);
-    SDL_RenderDrawLine(r, px - 24, py + 15 + flap, px + 24, py + 15 - flap);
-    SDL_RenderDrawLine(r, px - 24, py + 15 + flap, px, py + 7);
-    SDL_RenderDrawLine(r, px + 24, py + 15 - flap, px, py + 7);
-    Circle(r, px, py, 7, 110, 255, 210);
+    Circle(r,ScreenX(shot.p.x),ScreenY(shot.p.y),5,255,55,58);
+  const int px=ScreenX(game.player.x),py=ScreenY(game.player.y);
+  const int flap=static_cast<int>(std::sin(frame*.22f)*7.0f);
+  const bool visible=game.invulnerable==0||(frame/5)%2==0;
+  if(visible) {
+    SDL_SetRenderDrawColor(r,68,245,190,255);
+    SDL_RenderDrawLine(r,px-24,py+15+flap,px,py-20);
+    SDL_RenderDrawLine(r,px,py-20,px+24,py+15-flap);
+    SDL_RenderDrawLine(r,px-24,py+15+flap,px+24,py+15-flap);
+    SDL_RenderDrawLine(r,px-24,py+15+flap,px,py+7);
+    SDL_RenderDrawLine(r,px+24,py+15-flap,px,py+7);
+    Circle(r,px,py,7,110,255,210);
   }
-  // Screen-space instrumentation.
-  DrawBar(r, 82, 78, 220, game.playerHp, 52, 226, 157);
-  DrawBar(r, 82, 98, 220, game.energy, 55, 166, 255);
-  DrawBar(r, 998, 78, 220, game.coreHp, 244, 70, 118);
-  SDL_SetRenderDrawColor(r, 185, 220, 232, 255);
-  SDL_RenderDrawLine(r, 82, 126, 302, 126);
-  for (int i = 0; i < game.lives; ++i) Circle(r, 96 + i * 22, 145, 6, 90, 245, 190);
-  SDL_RenderPresent(r);
+  DrawPanel(r,22,18,340,142); DrawPanel(r,918,18,340,142);
+  DrawText(r,"PILOT",38,28,2,125,220,213);
+  DrawText(r,"HULL",38,48,1,170,200,215); DrawBar(r,104,46,230,game.playerHp,52,226,157);
+  DrawText(r,"ENERGY",38,68,1,170,200,215); DrawBar(r,104,66,230,game.energy,55,166,255);
+  DrawText(r,"LIVES",38,90,1,170,200,215);
+  for(int i=0;i<game.lives;++i) Circle(r,112+i*24,94,6,90,245,190);
+  DrawText(r,"SCORE",38,112,1,170,200,215);
+  DrawText(r,std::to_string(game.score),104,110,1,240,225,160);
+  DrawText(r,"FORTRESS",934,28,2,255,135,160);
+  DrawText(r,"CORE",934,52,1,190,205,220); DrawBar(r,982,50,250,game.coreHp,244,70,118);
+  DrawText(r,game.CoreVulnerable()?"CORE EXPOSED":"CORE SHIELDED",934,76,1,game.CoreVulnerable()?255:180,game.CoreVulnerable()?120:185,game.CoreVulnerable()?160:205);
+  DrawText(r,game.phase==MissionPhase::Drones?"OBJECTIVE: CLEAR DRONES":game.phase==MissionPhase::Defenses?"OBJECTIVE: DESTROY DEFENSES":"OBJECTIVE: DESTROY CORE",934,100,1,205,220,230);
+  DrawText(r,"WASD MOVE  SPACE FIRE  C CHARGE  P PAUSE",320,642,1,140,190,210);
+}
+inline void DrawTitle(SDL_Renderer* r,int frame) {
+  SDL_SetRenderDrawColor(r,4,10,25,255);SDL_RenderClear(r);
+  for(int i=0;i<80;++i){int x=(i*173+frame/3)%1280,y=(i*97+frame/5)%720;Circle(r,x,y,1+(i%2),50,100,132);}
+  Circle(r,990,250,150,24,48,76);Circle(r,990,250,118,44,68,100);Circle(r,990,250,82,90,40,90);
+  Fill(r,910,232,160,36,140,42,80);Circle(r,990,250,28,255,88,120);
+  DrawPanel(r,86,96,690,490);
+  DrawText(r,"COTE",132,142,7,90,250,205);
+  DrawText(r,"THE ALIEN FORTRESS",142,218,3,205,225,240);
+  DrawText(r,"MISSION 1-1",144,300,2,255,150,175);
+  DrawText(r,"A SCI-FI ARCADE ASSAULT",144,354,2,130,205,225);
+  DrawText(r,"PRESS ENTER TO CONTINUE",144,456,2,255,225,145);
+  DrawText(r,"WASD / ARROWS MOVE  SPACE FIRE  C CHARGE",144,514,1,175,205,220);
+  DrawText(r,"F11 FULLSCREEN  ESC QUIT",144,542,1,135,170,190);
+}
+inline void DrawBriefing(SDL_Renderer* r) {
+  DrawTitle(r,0);
+  DrawPanel(r,260,170,760,390);
+  DrawText(r,"MISSION BRIEFING",310,210,3,110,245,205);
+  DrawText(r,"HOSTILE DRONES ARE GUARDING THE FORTRESS.",310,286,1,210,225,235);
+  DrawText(r,"DESTROY ALL DRONES TO REACH THE DEFENSE GRID.",310,322,1,210,225,235);
+  DrawText(r,"ELIMINATE THREE INSTALLATIONS TO EXPOSE CORE.",310,358,1,210,225,235);
+  DrawText(r,"HOLD C TO CHARGE  RELEASE TO FIRE.",310,394,1,210,225,235);
+  DrawText(r,"ENTER STARTS MISSION   ESC BACK",310,478,2,255,220,140);
+}
+inline void DrawOverlay(SDL_Renderer* r,FrontEnd screen) {
+  Fill(r,0,0,1280,720,0,0,0);
+  DrawPanel(r,300,210,680,300);
+  if(screen==FrontEnd::Paused) {
+    DrawText(r,"MISSION PAUSED",420,260,4,120,245,210);
+    DrawText(r,"ENTER OR P TO RESUME",410,360,2,220,230,240);
+    DrawText(r,"R RESTART   Q TITLE",410,420,2,255,205,140);
+  } else if(screen==FrontEnd::Victory) {
+    DrawText(r,"FORTRESS DESTROYED",370,260,3,100,255,190);
+    DrawText(r,"MISSION 1-1 COMPLETE",400,330,2,220,235,245);
+    DrawText(r,"R REPLAY   ENTER TITLE",390,420,2,255,220,140);
+  } else {
+    DrawText(r,"SHIP LOST",500,260,4,255,105,125);
+    DrawText(r,"MISSION FAILED",455,330,2,220,235,245);
+    DrawText(r,"R RETRY   ENTER TITLE",410,420,2,255,220,140);
+  }
 }
 inline int RunWindow(Game& game) {
-  if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
-    SDL_Log("SDL initialization failed: %s", SDL_GetError());
-    return 2;
-  }
-  SDL_Window* window = SDL_CreateWindow("COTE // MISSION 1-1: THE ALIEN FORTRESS",
-      SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 720, SDL_WINDOW_SHOWN);
-  if (!window) { SDL_Log("Window creation failed: %s", SDL_GetError()); SDL_Quit(); return 2; }
-  SDL_Renderer* renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-  if (!renderer) renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
-  if (!renderer) { SDL_Log("Renderer creation failed: %s", SDL_GetError()); SDL_DestroyWindow(window); SDL_Quit(); return 2; }
-  SDL_GameController* controller = nullptr;
-  for (int i = 0; i < SDL_NumJoysticks(); ++i) if (SDL_IsGameController(i)) { controller = SDL_GameControllerOpen(i); if (controller) break; }
-  bool running = true;
-  bool paused = false;
-  int frame = 0;
-  Uint64 previous = SDL_GetPerformanceCounter();
-  double accumulator = 0.0;
-  const double step = 1.0 / 60.0;
-  while (running) {
+  if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER)!=0){SDL_Log("SDL initialization failed: %s",SDL_GetError());return 2;}
+  SDL_Window* window=SDL_CreateWindow("COTE // THE ALIEN FORTRESS",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
+    1280,720,SDL_WINDOW_SHOWN|SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
+  if(!window){SDL_Log("Window creation failed: %s",SDL_GetError());SDL_Quit();return 2;}
+  SDL_Renderer* renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);
+  if(!renderer)renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
+  if(!renderer){SDL_Log("Renderer creation failed: %s",SDL_GetError());SDL_DestroyWindow(window);SDL_Quit();return 2;}
+  SDL_RenderSetLogicalSize(renderer,1280,720);
+  SDL_GameController* controller=nullptr;
+  for(int i=0;i<SDL_NumJoysticks();++i)if(SDL_IsGameController(i)){controller=SDL_GameControllerOpen(i);if(controller)break;}
+  bool running=true,fullscreen=false; FrontEnd screen=FrontEnd::Title; int frame=0;
+  Uint64 previous=SDL_GetPerformanceCounter();double accumulator=0.0;const double step=1.0/60.0;
+  auto startMission=[&](){game.Restart();game.paused=false;screen=FrontEnd::Playing;};
+  while(running) {
     SDL_Event event;
-    while (SDL_PollEvent(&event)) {
-      if (event.type == SDL_QUIT) running = false;
-      if (event.type == SDL_KEYDOWN && !event.key.repeat) {
-        switch (event.key.keysym.sym) {
-          case SDLK_ESCAPE: running = false; break;
-          case SDLK_p: paused = !paused; game.paused = paused; break;
-          case SDLK_r: game.Restart(); game.paused = paused; break;
-          default: break;
-        }
+    while(SDL_PollEvent(&event)) {
+      if(event.type==SDL_QUIT)running=false;
+      if(event.type==SDL_KEYDOWN&&!event.key.repeat) {
+        const SDL_Keycode key=event.key.keysym.sym;
+        if(key==SDLK_ESCAPE) {
+          if(screen==FrontEnd::Briefing)screen=FrontEnd::Title;
+          else if(screen==FrontEnd::Playing){screen=FrontEnd::Paused;game.paused=true;}
+          else if(screen==FrontEnd::Paused){screen=FrontEnd::Playing;game.paused=false;}
+          else running=false;
+        } else if(key==SDLK_F11) {
+          fullscreen=!fullscreen;SDL_SetWindowFullscreen(window,fullscreen?SDL_WINDOW_FULLSCREEN_DESKTOP:0);
+        } else if(screen==FrontEnd::Title&&key==SDLK_RETURN)screen=FrontEnd::Briefing;
+        else if(screen==FrontEnd::Briefing&&key==SDLK_RETURN)startMission();
+        else if(screen==FrontEnd::Playing&&key==SDLK_p){screen=FrontEnd::Paused;game.paused=true;}
+        else if(screen==FrontEnd::Paused&&(key==SDLK_p||key==SDLK_RETURN)){screen=FrontEnd::Playing;game.paused=false;}
+        else if(screen==FrontEnd::Paused&&key==SDLK_r)startMission();
+        else if(screen==FrontEnd::Paused&&key==SDLK_q){screen=FrontEnd::Title;game.paused=true;}
+        else if((screen==FrontEnd::Victory||screen==FrontEnd::Defeat)&&key==SDLK_r)startMission();
+        else if((screen==FrontEnd::Victory||screen==FrontEnd::Defeat)&&key==SDLK_RETURN){screen=FrontEnd::Title;game.paused=true;}
+        else if(screen==FrontEnd::Playing&&key==SDLK_r)startMission();
       }
-      if (event.type == SDL_CONTROLLERBUTTONDOWN) {
-        if (event.cbutton.button == SDL_CONTROLLER_BUTTON_START) { paused = !paused; game.paused = paused; }
-        if (event.cbutton.button == SDL_CONTROLLER_BUTTON_BACK) { game.Restart(); game.paused = paused; }
+      if(event.type==SDL_CONTROLLERBUTTONDOWN) {
+        if(screen==FrontEnd::Title&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START)screen=FrontEnd::Briefing;
+        else if(screen==FrontEnd::Briefing&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START)startMission();
+        else if(screen==FrontEnd::Playing&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){screen=FrontEnd::Paused;game.paused=true;}
+        else if(screen==FrontEnd::Paused&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){screen=FrontEnd::Playing;game.paused=false;}
+        else if((screen==FrontEnd::Victory||screen==FrontEnd::Defeat)&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START)startMission();
       }
     }
-    const Uint8* keys = SDL_GetKeyboardState(nullptr);
-    float dx = (keys[SDL_SCANCODE_D] || keys[SDL_SCANCODE_RIGHT] ? 1.0f : 0.0f) -
-               (keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_LEFT] ? 1.0f : 0.0f);
-    float dy = (keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_UP] ? 1.0f : 0.0f) -
-               (keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_DOWN] ? 1.0f : 0.0f);
-    bool fire = keys[SDL_SCANCODE_SPACE] || keys[SDL_SCANCODE_F];
-    bool charge = keys[SDL_SCANCODE_C] != 0;
-    if (controller) {
-      const Sint16 ax = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTX);
-      const Sint16 ay = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTY);
-      if (std::abs(ax) > 7000) dx = static_cast<float>(ax) / 32767.0f;
-      if (std::abs(ay) > 7000) dy = -static_cast<float>(ay) / 32767.0f;
-      fire = fire || SDL_GameControllerGetButton(controller, SDL_CONTROLLER_BUTTON_A);
-      charge = charge || SDL_GameControllerGetButton(controller, SDL_CONTROLLER_BUTTON_X);
+    const Uint8* keys=SDL_GetKeyboardState(nullptr);
+    float dx=(keys[SDL_SCANCODE_D]||keys[SDL_SCANCODE_RIGHT]?1.0f:0.0f)-(keys[SDL_SCANCODE_A]||keys[SDL_SCANCODE_LEFT]?1.0f:0.0f);
+    float dy=(keys[SDL_SCANCODE_W]||keys[SDL_SCANCODE_UP]?1.0f:0.0f)-(keys[SDL_SCANCODE_S]||keys[SDL_SCANCODE_DOWN]?1.0f:0.0f);
+    bool fire=keys[SDL_SCANCODE_SPACE]||keys[SDL_SCANCODE_F],charge=keys[SDL_SCANCODE_C]!=0;
+    if(controller&&screen==FrontEnd::Playing) {
+      const Sint16 ax=SDL_GameControllerGetAxis(controller,SDL_CONTROLLER_AXIS_LEFTX),ay=SDL_GameControllerGetAxis(controller,SDL_CONTROLLER_AXIS_LEFTY);
+      if(std::abs(ax)>7000)dx=static_cast<float>(ax)/32767.0f;
+      if(std::abs(ay)>7000)dy=-static_cast<float>(ay)/32767.0f;
+      fire=fire||SDL_GameControllerGetButton(controller,SDL_CONTROLLER_BUTTON_A);
+      charge=charge||SDL_GameControllerGetButton(controller,SDL_CONTROLLER_BUTTON_X);
     }
-    const Uint64 now = SDL_GetPerformanceCounter();
-    accumulator += static_cast<double>(now - previous) / static_cast<double>(SDL_GetPerformanceFrequency());
-    previous = now;
-    accumulator = std::min(accumulator, 0.20);
-    while (accumulator >= step) {
-      if (!paused && game.state == State::Playing) game.Step(dx, dy, fire, charge);
-      accumulator -= step;
+    const Uint64 now=SDL_GetPerformanceCounter();
+    accumulator+=static_cast<double>(now-previous)/static_cast<double>(SDL_GetPerformanceFrequency());previous=now;
+    accumulator=std::min(accumulator,.20);
+    while(accumulator>=step){if(screen==FrontEnd::Playing)game.Step(dx,dy,fire,charge);accumulator-=step;}
+    if(screen==FrontEnd::Playing&&(game.state==State::Won||game.state==State::Lost))screen=game.state==State::Won?FrontEnd::Victory:FrontEnd::Defeat;
+    if(screen==FrontEnd::Title)DrawTitle(renderer,frame);
+    else if(screen==FrontEnd::Briefing)DrawBriefing(renderer);
+    else {
+      DrawFrame(renderer,game,frame);
+      if(screen==FrontEnd::Paused||screen==FrontEnd::Victory||screen==FrontEnd::Defeat)DrawOverlay(renderer,screen);
     }
-    DrawWindowFrame(renderer, game, frame++);
-    if (game.state == State::Won) SDL_SetWindowTitle(window, "COTE // FORTRESS DESTROYED — VICTORY");
-    else if (game.state == State::Lost) SDL_SetWindowTitle(window, "COTE // SHIP LOST — GAME OVER (R TO RESTART)");
-    else if (paused) SDL_SetWindowTitle(window, "COTE // PAUSED — P TO RESUME");
-    else SDL_SetWindowTitle(window, "COTE // MISSION 1-1 — WASD/ARROWS MOVE | SPACE FIRE | C CHARGE | P PAUSE | R RESTART | ESC QUIT");
-    if (!SDL_RENDERER_PRESENTVSYNC) SDL_Delay(1);
+    const char* title=screen==FrontEnd::Title?"COTE // THE ALIEN FORTRESS":screen==FrontEnd::Briefing?"COTE // MISSION BRIEFING":
+      screen==FrontEnd::Paused?"COTE // PAUSED":screen==FrontEnd::Victory?"COTE // MISSION COMPLETE":
+      screen==FrontEnd::Defeat?"COTE // MISSION FAILED":"COTE // MISSION 1-1";
+    SDL_SetWindowTitle(window,title);SDL_RenderPresent(renderer);++frame;
   }
-  if (controller) SDL_GameControllerClose(controller);
-  SDL_DestroyRenderer(renderer);
-  SDL_DestroyWindow(window);
-  SDL_Quit();
-  return 0;
+  if(controller)SDL_GameControllerClose(controller);
+  SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);SDL_Quit();return 0;
 }
 }
