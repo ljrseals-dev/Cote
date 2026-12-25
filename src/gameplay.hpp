@@ -146,7 +146,7 @@ struct Game {
   } else if(bossAttackCooldown>0) --bossAttackCooldown;
   else { bossTelegraphTicks=45; bossAttackPattern=(bossAttackPattern+1)%3; audio.Emit(tick,AudioCue::BossTelegraph); }
  }
- void Restart(){*this=Game{};}
+
  void Step(float dx,float dy,bool fire,bool charge=false){
   if(state!=State::Playing||paused)return;
   ++tick; if(invulnerable>0)--invulnerable; if(fireCooldown>0)--fireCooldown;
