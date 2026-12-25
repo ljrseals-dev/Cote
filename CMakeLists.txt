@@ -11,12 +11,27 @@ find_package(SDL2 REQUIRED CONFIG)
 add_executable(cote src/main.cpp)
 target_include_directories(cote PRIVATE "${COTE_ENGINE_INCLUDE_DIR}")
 target_link_libraries(cote PRIVATE SDL2::SDL2)
+execute_process(
+ COMMAND git rev-parse --short=12 HEAD
+ WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+ OUTPUT_VARIABLE COTE_BUILD_REVISION
+ OUTPUT_STRIP_TRAILING_WHITESPACE
+ ERROR_QUIET
+)
+if(NOT COTE_BUILD_REVISION)
+ set(COTE_BUILD_REVISION "unknown")
+endif()
+target_compile_definitions(cote PRIVATE
+ COTE_VERSION=\\"${PROJECT_VERSION}\\"
+ COTE_BUILD_REVISION=\\"${COTE_BUILD_REVISION}\\"
+)
 if(MSVC)
  target_compile_options(cote PRIVATE /W4 /permissive-)
 else()
  target_compile_options(cote PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 enable_testing()
+add_test(NAME cote_version COMMAND cote --version)
 add_test(NAME cote_application_startup COMMAND cote --smoke-test)
 add_test(NAME cote_gameplay_acceptance COMMAND cote --self-test)
 add_test(NAME cote_screenshot_capture COMMAND cote --screenshot "${CMAKE_CURRENT_BINARY_DIR}/cote-mission-1-1.png")
