@@ -101,6 +101,11 @@ inline bool HandleFrontendCommand(FrontendCommand command,FrontEnd& screen,int& 
   }
   return false;
 }
+inline FrontEnd ResolveGameplayScreen(FrontEnd screen,const Game& game) {
+  if(screen==FrontEnd::Playing&&game.state==State::Won)return FrontEnd::Victory;
+  if(screen==FrontEnd::Playing&&game.state==State::Lost)return FrontEnd::Defeat;
+  return screen;
+}
 inline int ScreenX(float x) { return 640 + static_cast<int>(x * 25.0f); }
 inline int ScreenY(float y) { return 360 - static_cast<int>(y * 25.0f); }
 inline void Fill(SDL_Renderer* r, int x, int y, int w, int h, Uint8 red, Uint8 green, Uint8 blue) {
@@ -647,7 +652,7 @@ inline int RunWindow(Game& game) {
       }
       accumulator-=step;
     }
-    if(screen==FrontEnd::Playing&&(game.state==State::Won||game.state==State::Lost))screen=game.state==State::Won?FrontEnd::Victory:FrontEnd::Defeat;
+    screen=ResolveGameplayScreen(screen,game);
     MaintainOriginalMusic(audioDevice,screen,musicCursor);
     if(screen==FrontEnd::Studio)DrawStudio(renderer,frame);
     else if(screen==FrontEnd::ConsoleIntro)DrawConsoleIntro(renderer,frame);
