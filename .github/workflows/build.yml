@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   build-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Install SDL2 development files
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
@@ -98,7 +98,7 @@ jobs:
           if-no-files-found: error
 
   sanitizer:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Install SDL2 development files
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
