@@ -1,0 +1,7 @@
+[
+ {"name": "builds", "cmd": "cmake -S . -B build && cmake --build build -j"},
+ {"name": "boots",  "cmd": "python3 {gates}/check.py boots"},
+ {"name": "walls",  "cmd": "python3 {gates}/check.py walls"},
+ {"name": "exit",   "cmd": "python3 {gates}/check.py exit"},
+ {"name": "replay", "cmd": "python3 {gates}/check.py replay"}
+]
