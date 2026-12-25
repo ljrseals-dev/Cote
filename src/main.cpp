@@ -332,6 +332,10 @@ static bool SelfTest(){
 }
 }
 int main(int argc,char**argv){using namespace cote;
+ if(argc>1&&std::string(argv[1])=="--version"){
+  std::cout<<"COTE "<<COTE_VERSION<<" ("<<COTE_BUILD_REVISION<<")\n";
+  return 0;
+ }
  if(argc>1&&std::string(argv[1])=="--self-test")return SelfTest()?0:1;
  if(argc>1&&std::string(argv[1])=="--acceptance-playthrough")return AcceptancePlaythrough()?0:1;
  if(argc>1&&std::string(argv[1])=="--screenshot-gallery"){std::string p=argc>2?argv[2]:"cote-screenshots";return CaptureGallery(p)?0:1;}
