@@ -236,10 +236,10 @@ inline int RunWindow(Game& game) {
   } else SDL_Log("SDL audio subsystem unavailable; continuing without audible output: %s",SDL_GetError());
   SDL_Window* window=SDL_CreateWindow("COTE // THE ALIEN FORTRESS",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
     1280,720,SDL_WINDOW_SHOWN|SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
-  if(!window){SDL_Log("Window creation failed: %s",SDL_GetError());SDL_Quit();return 2;}
+  if(!window){SDL_Log("Window creation failed: %s",SDL_GetError());if(audioDevice!=0)SDL_CloseAudioDevice(audioDevice);SDL_Quit();return 2;}
   SDL_Renderer* renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);
   if(!renderer)renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
-  if(!renderer){SDL_Log("Renderer creation failed: %s",SDL_GetError());SDL_DestroyWindow(window);SDL_Quit();return 2;}
+  if(!renderer){SDL_Log("Renderer creation failed: %s",SDL_GetError());SDL_DestroyWindow(window);if(audioDevice!=0)SDL_CloseAudioDevice(audioDevice);SDL_Quit();return 2;}
   SDL_RenderSetLogicalSize(renderer,1280,720);
   SDL_GameController* controller=nullptr;
   for(int i=0;i<SDL_NumJoysticks();++i)if(SDL_IsGameController(i)){controller=SDL_GameControllerOpen(i);if(controller)break;}
@@ -311,6 +311,10 @@ inline int RunWindow(Game& game) {
     SDL_SetWindowTitle(window,title);SDL_RenderPresent(renderer);++frame;
   }
   if(controller)SDL_GameControllerClose(controller);
-  if(audioDevice!=0)SDL_CloseAudioDevice(audioDevice);SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);SDL_Quit();return 0;
+  if(audioDevice!=0) SDL_CloseAudioDevice(audioDevice);
+  SDL_DestroyRenderer(renderer);
+  SDL_DestroyWindow(window);
+  SDL_Quit();
+  return 0;
 }
 }
