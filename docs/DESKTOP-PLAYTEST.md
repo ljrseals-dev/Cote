@@ -70,6 +70,9 @@ This checklist is for a real interactive desktop session. A headless CI pass or 
 - [ ] Every boss has readable telegraphs, attack patterns, vulnerability windows and damage stages.
 - [ ] Mission victory advances to the next briefing without resetting campaign score.
 - [ ] Current-mission restart resets the encounter while preserving campaign score.
+- [ ] F5 writes a versioned campaign save containing mission, score, lives, hull and energy.
+- [ ] F9 resumes the saved mission from its beginning and restores saved campaign/pilot values.
+- [ ] Invalid or unsupported save files are rejected without corrupting the current run.
 - [ ] Fifth mission victory displays CAMPAIGN COMPLETE and reaches original credits.
 - [ ] Credits return to the main menu; New Campaign resets progression.
 - [ ] Defeat and retry work on missions 1 through 5.
