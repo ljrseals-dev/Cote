@@ -39,3 +39,39 @@ jobs:
           name: cote-mission-1-1-screenshot
           path: Cote/build/cote-mission-1-1.png
           if-no-files-found: error
+      - name: Upload Linux desktop executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: cote-linux-x86_64
+          path: Cote/build/cote
+          if-no-files-found: error
+
+  sanitizer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install SDL2 development files
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - name: Checkout Cote
+        uses: actions/checkout@v4
+        with:
+          path: Cote
+      - name: Checkout pinned Unrealistic Engine
+        uses: actions/checkout@v4
+        with:
+          repository: ljrseals-dev/game-engine-files
+          ref: 0199c71d0f620583e7d008612c5dce312208aaec
+          path: game-engine-files
+      - name: Configure AddressSanitizer and UndefinedBehaviorSanitizer
+        run: >-
+          cmake -S Cote -B Cote/build-sanitized
+          -DCOTE_ENGINE_INCLUDE_DIR="$GITHUB_WORKSPACE/game-engine-files/include"
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+      - name: Build sanitized executable
+        run: cmake --build Cote/build-sanitized --parallel 2
+      - name: Run sanitized gameplay and rendering acceptance
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: ctest --test-dir Cote/build-sanitized --output-on-failure
