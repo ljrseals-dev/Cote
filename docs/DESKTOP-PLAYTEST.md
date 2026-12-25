@@ -63,7 +63,7 @@ This checklist is for a real interactive desktop session. A headless CI pass or 
 - [ ] Controller left stick moves the ship.
 - [ ] Controller A fires.
 - [ ] Controller X charges.
-- [ ] Controller D-pad navigates the main menu; A confirms and B backs out.
+- [ ] Controller Start advances studio/console/title screens; D-pad navigates the main menu; A or Start confirms; B backs out or skips the cinematic.
 - [ ] Controller Start pauses/resumes and advances front-end screens.
 - [ ] Controller connected after launch is discovered.
 - [ ] Active controller removal is handled without a crash; another connected controller can be selected.
