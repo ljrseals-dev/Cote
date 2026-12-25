@@ -134,3 +134,27 @@ This is a fan-inspired project until commercial rights are established. Atari/Ya
 - Engine PR #35 is explicitly described as a texture/raster foundation, not a playable game; its remaining gameplay integration is not assumed complete.
 - Engine PRs #35, #36 and #37 were observed open and draft at review time; their status must be refreshed before depending on them.
 - This document is an architecture/work-order foundation only. No engine dependency has been vendored; no game implementation, build, test, Jaguar port, rights clearance, or donation has been completed by this commit.
+
+
+## Approved gameplay camera reference
+
+The user approved the slanted overhead/isometric diagonal composition generated as the Cote visual target. Treat this as the primary camera-direction reference for the first playable scene, not as an existing game screenshot or an exact final asset.
+
+Camera and composition requirements:
+- Elevated overhead/isometric perspective, not a flat side view and not a straight-down orthographic map.
+- Strong diagonal battlefield axis running from the lower-left foreground toward the upper-right objective.
+- Player craft starts/readably occupies the lower-left foreground; fortress/core and primary mission objective sit toward the upper-right distance.
+- Maintain enough camera pitch to show terrain height, cliffs, platforms, towers and fortress structure while keeping projectile paths and enemy silhouettes readable.
+- Use a stable gameplay camera with bounded follow/lead behavior; avoid cinematic camera motion that harms aiming or navigation.
+- Keep HUD fixed in screen space and clear of the player, combat lanes and objective.
+- Compose combat readability first: distinguish friendly craft, hostile drones, hostile projectiles, friendly weapons, hazards and destructible targets by shape, motion and color—not color alone.
+- Build the first arena to support this camera framing; do not fake perspective by rotating a flat HUD or background image.
+
+Acceptance checks:
+1. Player remains visible in the lower-left gameplay region during ordinary movement.
+2. Fortress/objective remains legible in the upper-right region and can be approached without camera disorientation.
+3. Diagonal movement, targeting, collision and projectile trajectories are tested in world coordinates, independent of screen projection.
+4. Camera follow, edge clamping, screen-to-world input mapping and HUD safe areas have automated tests.
+5. Capture a real engine-rendered screenshot/video from the playable build and compare it with the approved composition. An AI-generated concept image is reference only, not proof of implementation.
+
+The generated concept image is not committed as a game asset. Recreate the scene with original or rights-cleared assets and record their provenance.
