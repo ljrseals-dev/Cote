@@ -415,6 +415,18 @@ inline void DrawOverlay(SDL_Renderer* r,FrontEnd screen) {
     DrawText(r,"R RETRY   ENTER TITLE",410,420,2,255,220,140);
   }
 }
+inline void DrawFade(SDL_Renderer* r,int frame,int duration) {
+  constexpr int fadeFrames=24;
+  int alpha=0;
+  if(frame<fadeFrames)alpha=(fadeFrames-frame)*255/fadeFrames;
+  else if(frame>duration-fadeFrames)alpha=(frame-(duration-fadeFrames))*255/fadeFrames;
+  alpha=std::clamp(alpha,0,255);
+  if(alpha==0)return;
+  SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
+  SDL_SetRenderDrawColor(r,0,0,0,static_cast<Uint8>(alpha));
+  SDL_Rect cover{0,0,1280,720};SDL_RenderFillRect(r,&cover);
+  SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
+}
 inline int RunWindow(Game& game) {
   if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER)!=0){SDL_Log("SDL initialization failed: %s",SDL_GetError());return 2;}
   SDL_AudioDeviceID audioDevice=0;
@@ -550,6 +562,10 @@ inline int RunWindow(Game& game) {
       DrawFrame(renderer,game,frame);
       if(screen==FrontEnd::Paused||screen==FrontEnd::Victory||screen==FrontEnd::Defeat)DrawOverlay(renderer,screen);
     }
+    if(screen==FrontEnd::Studio)DrawFade(renderer,frame,180);
+    else if(screen==FrontEnd::ConsoleIntro)DrawFade(renderer,frame,150);
+    else if(screen==FrontEnd::Cinematic)DrawFade(renderer,frame,600);
+    else if(screen==FrontEnd::Title)DrawFade(renderer,frame,100000);
     const char* title=screen==FrontEnd::Studio?"BLACK SWAN STUDIOS":screen==FrontEnd::ConsoleIntro?"COTE // SYSTEM INTRO":
       screen==FrontEnd::Title?"COTE // THE ALIEN FORTRESS":screen==FrontEnd::MainMenu?"COTE // MAIN MENU":
       screen==FrontEnd::Cinematic?"COTE // OPENING CINEMATIC":screen==FrontEnd::Instructions?"COTE // FLIGHT MANUAL":screen==FrontEnd::Briefing?"COTE // MISSION BRIEFING":
