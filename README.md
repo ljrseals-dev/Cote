@@ -6,6 +6,7 @@ An original science-fiction arcade action prototype inspired by classic fortress
 - Five distinct playable mission configurations with increasing enemy counts, enemy health, turret density, projectile pressure, boss health and boss attack cadence.
 - Mission-specific hostile formations: patrol, pursuit, interceptor and elite enemies are recombined across five environments, with distinct defense-grid layouts.
 - Campaign score persists between mission transitions; mission restart resets the current encounter while preserving campaign score. New Campaign resets the run.
+- Versioned campaign save/resume records the current mission, campaign score, lives, hull and energy; loading restarts that mission from its beginning. F5 saves and F9 resumes from the save file.
 - Victory advances to the next mission briefing and flight manual; the fifth boss victory reaches original Black Swan Studios credits. Defeat permits retry; credits return to the main menu.
 - Distinct environment palettes, mission-numbered briefings, final-campaign victory presentation and mission/boss screenshot gallery.
 - Deterministic fixed-tick movement and world bounds.
@@ -19,7 +20,7 @@ An original science-fiction arcade action prototype inspired by classic fortress
 - Elevated diagonal battlefield rendered by the pinned CPU software 3D renderer from `ljrseals-dev/game-engine-files`.
 - Gameplay acceptance executable, deterministic end-to-end playthrough mode, and PNG screenshot capture. `--acceptance-playthrough` drives the production front-end dispatcher and simulation with repeatable pilot inputs to verify the full Mission 1-1 boss victory, normal defeat, restart after both outcomes, and deterministic replay.
 - Opening flow: BLACK SWAN STUDIOS → original console-inspired transition → COTE title → opening cinematic → main menu → instructions → mission briefing → Mission 1-1. The cinematic can be skipped and replayed; mission restart does not replay the opening.
-- Controls: Enter confirms; arrows/WASD navigate menus; WASD/arrows move; Space/F fire; hold C to charge and release to launch; P pauses/resumes; R restarts; Q returns to title from pause; F11 toggles fullscreen; Esc backs out, pauses, skips the cinematic or quits from title. Controller: left stick moves, D-pad navigates menus, A fires/confirms, X charges, Start advances opening screens/confirms/pauses, and B backs out or skips the cinematic.
+- Controls: Enter confirms; arrows/WASD navigate menus; WASD/arrows move; Space/F fire; hold C to charge and release to launch; P pauses/resumes; R restarts; Q returns to title from pause; F11 toggles fullscreen; F5 saves campaign progress; F9 resumes the saved mission; Esc backs out, pauses, skips the cinematic or quits from title. Controller: left stick moves, D-pad navigates menus, A fires/confirms, X charges, Start advances opening screens/confirms/pauses, and B backs out or skips the cinematic.
 
 This is an actively developed arcade campaign implementation, not a finished commercial release. The opening, effects and looping score use original procedural SDL artwork and synthesized audio; it is Jaguar-inspired, not an Atari product or compatibility claim. Human hardware-controller verification, audible-output testing and independent desktop playtesting remain outstanding.
 
