@@ -18,6 +18,7 @@ inline FrontEnd AdvancePresentation(FrontEnd state,int frame) {
 }
 inline FrontEnd SkipCinematic(){return FrontEnd::MainMenu;}
 inline int MoveMenuSelection(int selected,int delta){return (selected+delta+4)%4;}
+inline void PlayPresentationTone(SDL_AudioDeviceID device,int frequency,int milliseconds);
 enum class FrontendCommand { None, Up, Down, Confirm, Back, Skip, Advance, Pause, Restart, ReturnTitle };
 inline FrontendCommand MapKeyboardCommand(SDL_Keycode key) {
   switch(key) {
