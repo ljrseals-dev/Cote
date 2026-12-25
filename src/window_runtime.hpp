@@ -174,6 +174,21 @@ inline void PlayAudioCue(SDL_AudioDeviceID device, AudioCue cue) {
   if(SDL_QueueAudio(device,samples.data(),static_cast<Uint32>(samples.size()*sizeof(Sint16)))!=0)
     SDL_ClearQueuedAudio(device);
 }
+inline void PlayPresentationTone(SDL_AudioDeviceID device,int frequency,int milliseconds) {
+  if(device==0)return;
+  constexpr int rate=22050;
+  const int count=rate*milliseconds/1000;
+  std::vector<Sint16> samples(static_cast<size_t>(count));
+  for(int i=0;i<count;++i){
+    const double t=static_cast<double>(i)/rate;
+    const double envelope=std::max(0.0,1.0-static_cast<double>(i)/count);
+    const double fundamental=std::sin(6.283185307179586*frequency*t);
+    const double overtone=std::sin(6.283185307179586*frequency*1.5*t)*.32;
+    samples[static_cast<size_t>(i)]=static_cast<Sint16>((fundamental+overtone)*envelope*4200.0);
+  }
+  if(SDL_GetQueuedAudioSize(device)>rate*sizeof(Sint16)/2)return;
+  if(SDL_QueueAudio(device,samples.data(),static_cast<Uint32>(samples.size()*sizeof(Sint16)))!=0)SDL_ClearQueuedAudio(device);
+}
 inline void DrawPanel(SDL_Renderer* r,int x,int y,int w,int h) {
   Fill(r,x,y,w,h,8,18,34);
   SDL_SetRenderDrawColor(r,48,117,139,255);
@@ -409,7 +424,7 @@ inline int RunWindow(Game& game) {
     }
   };
   openFirstController();
-  bool running=true,fullscreen=false; FrontEnd screen=FrontEnd::Studio; int frame=0,menuIndex=0; size_t audioCursor=0;
+  bool running=true,fullscreen=false,instructionsToMission=false; FrontEnd screen=FrontEnd::Studio,lastScreen=FrontEnd::Studio; int frame=0,menuIndex=0; size_t audioCursor=0;
   Uint64 previous=SDL_GetPerformanceCounter();double accumulator=0.0;const double step=1.0/60.0;
   auto startMission=[&](){game.Restart();game.paused=false;audioCursor=0;screen=FrontEnd::Playing;};
   while(running) {
@@ -431,7 +446,8 @@ inline int RunWindow(Game& game) {
           if(screen==FrontEnd::Studio)screen=FrontEnd::ConsoleIntro;
           else if(screen==FrontEnd::ConsoleIntro)screen=FrontEnd::Title;
           else if(screen==FrontEnd::Cinematic)screen=FrontEnd::MainMenu;
-          else if(screen==FrontEnd::Instructions||screen==FrontEnd::Briefing)screen=FrontEnd::MainMenu;
+          else if(screen==FrontEnd::Instructions)screen=instructionsToMission?FrontEnd::Briefing:FrontEnd::MainMenu;
+          else if(screen==FrontEnd::Briefing)screen=FrontEnd::MainMenu;
           else if(screen==FrontEnd::MainMenu)screen=FrontEnd::Title;
           else if(screen==FrontEnd::Playing){screen=FrontEnd::Paused;game.paused=true;}
           else if(screen==FrontEnd::Paused){screen=FrontEnd::Playing;game.paused=false;}
@@ -439,7 +455,7 @@ inline int RunWindow(Game& game) {
         } else if(key==SDLK_F11) {
           fullscreen=!fullscreen;SDL_SetWindowFullscreen(window,fullscreen?SDL_WINDOW_FULLSCREEN_DESKTOP:0);
         } else if((screen==FrontEnd::Studio||screen==FrontEnd::ConsoleIntro)&&key==SDLK_RETURN){screen=screen==FrontEnd::Studio?FrontEnd::ConsoleIntro:FrontEnd::Title;frame=0;}
-        else if(screen==FrontEnd::Title&&key==SDLK_RETURN)screen=FrontEnd::MainMenu;
+        else if(screen==FrontEnd::Title&&key==SDLK_RETURN){screen=FrontEnd::Cinematic;frame=0;}
         else if(screen==FrontEnd::MainMenu&&(key==SDLK_UP||key==SDLK_w))menuIndex=(menuIndex+3)%4;
         else if(screen==FrontEnd::MainMenu&&(key==SDLK_DOWN||key==SDLK_s))menuIndex=(menuIndex+1)%4;
         else if(screen==FrontEnd::MainMenu&&key==SDLK_RETURN){
@@ -447,7 +463,8 @@ inline int RunWindow(Game& game) {
           else if(menuIndex==2){screen=FrontEnd::Cinematic;frame=0;}else screen=FrontEnd::Title;
         }
         else if(screen==FrontEnd::Cinematic&&(key==SDLK_SPACE||key==SDLK_RETURN))screen=FrontEnd::MainMenu;
-        else if(screen==FrontEnd::Briefing&&key==SDLK_RETURN)startMission();
+        else if(screen==FrontEnd::Briefing&&key==SDLK_RETURN){instructionsToMission=true;screen=FrontEnd::Instructions;}
+        else if(screen==FrontEnd::Instructions&&key==SDLK_RETURN){if(instructionsToMission){instructionsToMission=false;startMission();}else screen=FrontEnd::MainMenu;}
         else if(screen==FrontEnd::Playing&&key==SDLK_p){screen=FrontEnd::Paused;game.paused=true;}
         else if(screen==FrontEnd::Paused&&(key==SDLK_p||key==SDLK_RETURN)){screen=FrontEnd::Playing;game.paused=false;}
         else if(screen==FrontEnd::Paused&&key==SDLK_r)startMission();
@@ -457,19 +474,29 @@ inline int RunWindow(Game& game) {
         else if(screen==FrontEnd::Playing&&key==SDLK_r)startMission();
       }
       if(event.type==SDL_CONTROLLERBUTTONDOWN) {
-        if(screen==FrontEnd::Title&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START)screen=FrontEnd::MainMenu;
+        if(screen==FrontEnd::Title&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){screen=FrontEnd::Cinematic;frame=0;}
         else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_UP)menuIndex=(menuIndex+3)%4;
         else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_DOWN)menuIndex=(menuIndex+1)%4;
         else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_A){
           if(menuIndex==0)screen=FrontEnd::Briefing;else if(menuIndex==1)screen=FrontEnd::Instructions;
           else if(menuIndex==2){screen=FrontEnd::Cinematic;frame=0;}else screen=FrontEnd::Title;
         }
-        else if((screen==FrontEnd::Instructions||screen==FrontEnd::Briefing||screen==FrontEnd::Cinematic)&&event.cbutton.button==SDL_CONTROLLER_BUTTON_B)screen=FrontEnd::MainMenu;
-        else if(screen==FrontEnd::Briefing&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START)startMission();
+        else if(screen==FrontEnd::Instructions&&event.cbutton.button==SDL_CONTROLLER_BUTTON_B)screen=instructionsToMission?FrontEnd::Briefing:FrontEnd::MainMenu;
+        else if((screen==FrontEnd::Briefing||screen==FrontEnd::Cinematic)&&event.cbutton.button==SDL_CONTROLLER_BUTTON_B)screen=FrontEnd::MainMenu;
+        else if(screen==FrontEnd::Briefing&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){instructionsToMission=true;screen=FrontEnd::Instructions;}
+        else if(screen==FrontEnd::Instructions&&event.cbutton.button==SDL_CONTROLLER_BUTTON_A){if(instructionsToMission){instructionsToMission=false;startMission();}else screen=FrontEnd::MainMenu;}
         else if(screen==FrontEnd::Playing&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){screen=FrontEnd::Paused;game.paused=true;}
         else if(screen==FrontEnd::Paused&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){screen=FrontEnd::Playing;game.paused=false;}
         else if((screen==FrontEnd::Victory||screen==FrontEnd::Defeat)&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START)startMission();
       }
+    }
+    if(screen!=lastScreen){
+      int tone=360;
+      if(screen==FrontEnd::Studio)tone=220;else if(screen==FrontEnd::ConsoleIntro)tone=310;
+      else if(screen==FrontEnd::Title)tone=440;else if(screen==FrontEnd::Cinematic)tone=180;
+      else if(screen==FrontEnd::MainMenu)tone=520;else if(screen==FrontEnd::Instructions)tone=620;
+      else if(screen==FrontEnd::Briefing)tone=480;else if(screen==FrontEnd::Victory)tone=880;else if(screen==FrontEnd::Defeat)tone=90;
+      PlayPresentationTone(audioDevice,tone,screen==FrontEnd::Studio?700:220);lastScreen=screen;
     }
     const Uint8* keys=SDL_GetKeyboardState(nullptr);
     float dx=(keys[SDL_SCANCODE_D]||keys[SDL_SCANCODE_RIGHT]?1.0f:0.0f)-(keys[SDL_SCANCODE_A]||keys[SDL_SCANCODE_LEFT]?1.0f:0.0f);
