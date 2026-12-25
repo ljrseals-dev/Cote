@@ -119,7 +119,7 @@ struct Game {
   temporary += ".tmp";
   std::ofstream out(temporary,std::ios::binary|std::ios::trunc);
   if(!out)return false;
-  out<<"COTE_SAVE 1\\n"<<mission<<' '<<score<<' '<<lives<<' '<<playerHp<<' '<<energy<<'\\n';
+  out<<"COTE_SAVE 1\n"<<mission<<' '<<score<<' '<<lives<<' '<<playerHp<<' '<<energy<<'\n';
   out.flush();
   if(!out.good()){
    out.close();
