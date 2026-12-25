@@ -40,7 +40,12 @@ This checklist is for a real interactive desktop session. A headless CI pass or 
 - [ ] All hostile drones can be destroyed.
 - [ ] All three defensive installations can be destroyed.
 - [ ] Fortress core remains shielded until the required defenses are cleared.
+- [ ] Fortress boss visibly transitions through three damage stages.
+- [ ] Boss warning telegraph is readable before each attack.
+- [ ] Fan, radial and aimed-spread boss attack patterns are distinguishable and avoidable.
+- [ ] Core vulnerability windows are visible; shielded core rejects damage between windows.
 - [ ] Core can be damaged and destroyed through normal controls.
+- [ ] Final boss destruction burst and victory transition play correctly.
 - [ ] Victory screen appears after core destruction.
 - [ ] Defeat screen appears after the final life is lost.
 - [ ] Pause freezes simulation; resume continues it.
@@ -56,7 +61,7 @@ This checklist is for a real interactive desktop session. A headless CI pass or 
 - [ ] Controller connected after launch is discovered.
 - [ ] Active controller removal is handled without a crash; another connected controller can be selected.
 - [ ] Native audio device initializes without blocking gameplay.
-- [ ] Primary, charged, enemy, damage, destruction and result cues are audible.
+- [ ] Primary, charged, enemy, damage, destruction, boss warning/attack/stage and result cues are audible.
 - [ ] No sustained audio queue buildup, clipping or disruptive latency.
 - [ ] Background music status is recorded (currently not implemented).
 
