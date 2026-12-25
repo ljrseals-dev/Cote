@@ -18,6 +18,88 @@ inline FrontEnd AdvancePresentation(FrontEnd state,int frame) {
 }
 inline FrontEnd SkipCinematic(){return FrontEnd::MainMenu;}
 inline int MoveMenuSelection(int selected,int delta){return (selected+delta+4)%4;}
+enum class FrontendCommand { None, Up, Down, Confirm, Back, Skip, Advance, Pause, Restart, ReturnTitle };
+inline FrontendCommand MapKeyboardCommand(SDL_Keycode key) {
+  switch(key) {
+    case SDLK_UP: case SDLK_w: return FrontendCommand::Up;
+    case SDLK_DOWN: case SDLK_s: return FrontendCommand::Down;
+    case SDLK_RETURN: case SDLK_KP_ENTER: return FrontendCommand::Confirm;
+    case SDLK_ESCAPE: return FrontendCommand::Back;
+    case SDLK_SPACE: return FrontendCommand::Skip;
+    case SDLK_p: return FrontendCommand::Pause;
+    case SDLK_r: return FrontendCommand::Restart;
+    case SDLK_q: return FrontendCommand::ReturnTitle;
+    default: return FrontendCommand::None;
+  }
+}
+inline FrontendCommand MapControllerCommand(Uint8 button) {
+  switch(button) {
+    case SDL_CONTROLLER_BUTTON_DPAD_UP: return FrontendCommand::Up;
+    case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return FrontendCommand::Down;
+    case SDL_CONTROLLER_BUTTON_A: return FrontendCommand::Confirm;
+    case SDL_CONTROLLER_BUTTON_B: return FrontendCommand::Back;
+    case SDL_CONTROLLER_BUTTON_START: return FrontendCommand::Advance;
+    default: return FrontendCommand::None;
+  }
+}
+inline bool HandleFrontendCommand(FrontendCommand command,FrontEnd& screen,int& frame,
+    int& menuIndex,bool& instructionsToMission,bool& running,Game& game,
+    SDL_AudioDeviceID audioDevice,size_t& audioCursor) {
+  auto startMission=[&](){game.Restart();game.paused=false;audioCursor=0;screen=FrontEnd::Playing;frame=0;};
+  switch(screen) {
+    case FrontEnd::Studio:
+      if(command==FrontendCommand::Advance||command==FrontendCommand::Confirm||command==FrontendCommand::Back){screen=FrontEnd::ConsoleIntro;frame=0;return true;}
+      break;
+    case FrontEnd::ConsoleIntro:
+      if(command==FrontendCommand::Advance||command==FrontendCommand::Confirm||command==FrontendCommand::Back){screen=FrontEnd::Title;frame=0;return true;}
+      break;
+    case FrontEnd::Title:
+      if(command==FrontendCommand::Advance||command==FrontendCommand::Confirm){screen=FrontEnd::Cinematic;frame=0;return true;}
+      if(command==FrontendCommand::Back){running=false;return true;}
+      break;
+    case FrontEnd::MainMenu:
+      if(command==FrontendCommand::Up){menuIndex=MoveMenuSelection(menuIndex,-1);PlayPresentationTone(audioDevice,560,85);return true;}
+      if(command==FrontendCommand::Down){menuIndex=MoveMenuSelection(menuIndex,1);PlayPresentationTone(audioDevice,590,85);return true;}
+      if(command==FrontendCommand::Back){screen=FrontEnd::Title;return true;}
+      if(command==FrontendCommand::Confirm||command==FrontendCommand::Advance) {
+        if(menuIndex==0)screen=FrontEnd::Briefing;
+        else if(menuIndex==1)screen=FrontEnd::Instructions;
+        else if(menuIndex==2){screen=FrontEnd::Cinematic;frame=0;}
+        else screen=FrontEnd::Title;
+        return true;
+      }
+      break;
+    case FrontEnd::Cinematic:
+      if(command==FrontendCommand::Back||command==FrontendCommand::Skip||command==FrontendCommand::Advance||command==FrontendCommand::Confirm){screen=SkipCinematic();frame=0;return true;}
+      break;
+    case FrontEnd::Instructions:
+      if(command==FrontendCommand::Back){screen=instructionsToMission?FrontEnd::Briefing:FrontEnd::MainMenu;return true;}
+      if(command==FrontendCommand::Confirm||command==FrontendCommand::Advance){
+        if(instructionsToMission){instructionsToMission=false;startMission();}
+        else screen=FrontEnd::MainMenu;
+        return true;
+      }
+      break;
+    case FrontEnd::Briefing:
+      if(command==FrontendCommand::Back){screen=FrontEnd::MainMenu;return true;}
+      if(command==FrontendCommand::Confirm||command==FrontendCommand::Advance){instructionsToMission=true;screen=FrontEnd::Instructions;return true;}
+      break;
+    case FrontEnd::Playing:
+      if(command==FrontendCommand::Pause||command==FrontendCommand::Advance||command==FrontendCommand::Back){screen=FrontEnd::Paused;game.paused=true;return true;}
+      if(command==FrontendCommand::Restart){startMission();return true;}
+      break;
+    case FrontEnd::Paused:
+      if(command==FrontendCommand::Pause||command==FrontendCommand::Advance||command==FrontendCommand::Confirm||command==FrontendCommand::Back){screen=FrontEnd::Playing;game.paused=false;return true;}
+      if(command==FrontendCommand::Restart){startMission();return true;}
+      if(command==FrontendCommand::ReturnTitle){screen=FrontEnd::Title;game.paused=true;return true;}
+      break;
+    case FrontEnd::Victory: case FrontEnd::Defeat:
+      if(command==FrontendCommand::Restart||command==FrontendCommand::Advance||command==FrontendCommand::Confirm){startMission();return true;}
+      if(command==FrontendCommand::Back||command==FrontendCommand::ReturnTitle){screen=FrontEnd::Title;game.paused=true;return true;}
+      break;
+  }
+  return false;
+}
 inline int ScreenX(float x) { return 640 + static_cast<int>(x * 25.0f); }
 inline int ScreenY(float y) { return 360 - static_cast<int>(y * 25.0f); }
 inline void Fill(SDL_Renderer* r, int x, int y, int w, int h, Uint8 red, Uint8 green, Uint8 blue) {
@@ -456,6 +538,7 @@ inline int RunWindow(Game& game) {
   Uint64 previous=SDL_GetPerformanceCounter();double accumulator=0.0;const double step=1.0/60.0;
   auto startMission=[&](){game.Restart();game.paused=false;audioCursor=0;screen=FrontEnd::Playing;};
   while(running) {
+    bool frontendActionConsumed=false;
     SDL_Event event;
     while(SDL_PollEvent(&event)) {
       if(event.type==SDL_QUIT)running=false;
@@ -470,56 +553,18 @@ inline int RunWindow(Game& game) {
       }
       if(event.type==SDL_KEYDOWN&&!event.key.repeat) {
         const SDL_Keycode key=event.key.keysym.sym;
-        if(key==SDLK_ESCAPE) {
-          if(screen==FrontEnd::Studio)screen=FrontEnd::ConsoleIntro;
-          else if(screen==FrontEnd::ConsoleIntro)screen=FrontEnd::Title;
-          else if(screen==FrontEnd::Cinematic)screen=SkipCinematic();
-          else if(screen==FrontEnd::Instructions)screen=instructionsToMission?FrontEnd::Briefing:FrontEnd::MainMenu;
-          else if(screen==FrontEnd::Briefing)screen=FrontEnd::MainMenu;
-          else if(screen==FrontEnd::MainMenu)screen=FrontEnd::Title;
-          else if(screen==FrontEnd::Playing){screen=FrontEnd::Paused;game.paused=true;}
-          else if(screen==FrontEnd::Paused){screen=FrontEnd::Playing;game.paused=false;}
-          else running=false;
-        } else if(key==SDLK_F11) {
+        if(key==SDLK_F11) {
           fullscreen=!fullscreen;SDL_SetWindowFullscreen(window,fullscreen?SDL_WINDOW_FULLSCREEN_DESKTOP:0);
-        } else if((screen==FrontEnd::Studio||screen==FrontEnd::ConsoleIntro)&&key==SDLK_RETURN){screen=screen==FrontEnd::Studio?FrontEnd::ConsoleIntro:FrontEnd::Title;frame=0;}
-        else if(screen==FrontEnd::Title&&key==SDLK_RETURN){screen=FrontEnd::Cinematic;frame=0;}
-        else if(screen==FrontEnd::MainMenu&&(key==SDLK_UP||key==SDLK_w)){menuIndex=MoveMenuSelection(menuIndex,-1);PlayPresentationTone(audioDevice,560,85);}
-        else if(screen==FrontEnd::MainMenu&&(key==SDLK_DOWN||key==SDLK_s)){menuIndex=MoveMenuSelection(menuIndex,1);PlayPresentationTone(audioDevice,590,85);}
-        else if(screen==FrontEnd::MainMenu&&key==SDLK_RETURN){
-          if(menuIndex==0)screen=FrontEnd::Briefing;else if(menuIndex==1)screen=FrontEnd::Instructions;
-          else if(menuIndex==2){screen=FrontEnd::Cinematic;frame=0;}else screen=FrontEnd::Title;
+        } else if(!frontendActionConsumed) {
+          const FrontendCommand command=MapKeyboardCommand(key);
+          frontendActionConsumed=HandleFrontendCommand(command,screen,frame,menuIndex,
+            instructionsToMission,running,game,audioDevice,audioCursor);
         }
-        else if(screen==FrontEnd::Cinematic&&(key==SDLK_SPACE||key==SDLK_RETURN))screen=SkipCinematic();
-        else if(screen==FrontEnd::Briefing&&key==SDLK_RETURN){instructionsToMission=true;screen=FrontEnd::Instructions;}
-        else if(screen==FrontEnd::Instructions&&key==SDLK_RETURN){if(instructionsToMission){instructionsToMission=false;startMission();}else screen=FrontEnd::MainMenu;}
-        else if(screen==FrontEnd::Playing&&key==SDLK_p){screen=FrontEnd::Paused;game.paused=true;}
-        else if(screen==FrontEnd::Paused&&(key==SDLK_p||key==SDLK_RETURN)){screen=FrontEnd::Playing;game.paused=false;}
-        else if(screen==FrontEnd::Paused&&key==SDLK_r)startMission();
-        else if(screen==FrontEnd::Paused&&key==SDLK_q){screen=FrontEnd::Title;game.paused=true;}
-        else if((screen==FrontEnd::Victory||screen==FrontEnd::Defeat)&&key==SDLK_r)startMission();
-        else if((screen==FrontEnd::Victory||screen==FrontEnd::Defeat)&&key==SDLK_RETURN){screen=FrontEnd::Title;game.paused=true;}
-        else if(screen==FrontEnd::Playing&&key==SDLK_r)startMission();
       }
-      if(event.type==SDL_CONTROLLERBUTTONDOWN) {
-        if((screen==FrontEnd::Studio||screen==FrontEnd::ConsoleIntro)&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){screen=screen==FrontEnd::Studio?FrontEnd::ConsoleIntro:FrontEnd::Title;frame=0;}
-        else if(screen==FrontEnd::Title&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){screen=FrontEnd::Cinematic;frame=0;}
-        else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_UP){menuIndex=MoveMenuSelection(menuIndex,-1);PlayPresentationTone(audioDevice,560,85);}
-        else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_DOWN){menuIndex=MoveMenuSelection(menuIndex,1);PlayPresentationTone(audioDevice,590,85);}
-        else if(screen==FrontEnd::MainMenu&&(event.cbutton.button==SDL_CONTROLLER_BUTTON_A||event.cbutton.button==SDL_CONTROLLER_BUTTON_START)){
-          if(menuIndex==0)screen=FrontEnd::Briefing;else if(menuIndex==1)screen=FrontEnd::Instructions;
-          else if(menuIndex==2){screen=FrontEnd::Cinematic;frame=0;}else screen=FrontEnd::Title;
-        }
-        else if(screen==FrontEnd::Instructions&&event.cbutton.button==SDL_CONTROLLER_BUTTON_B)screen=instructionsToMission?FrontEnd::Briefing:FrontEnd::MainMenu;
-        else if(screen==FrontEnd::Cinematic&&(event.cbutton.button==SDL_CONTROLLER_BUTTON_B||event.cbutton.button==SDL_CONTROLLER_BUTTON_START))screen=SkipCinematic();
-        else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_B)screen=FrontEnd::Title;
-        else if(screen==FrontEnd::Instructions&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){if(instructionsToMission){instructionsToMission=false;startMission();}else screen=FrontEnd::MainMenu;}
-        else if(screen==FrontEnd::Briefing&&event.cbutton.button==SDL_CONTROLLER_BUTTON_B)screen=FrontEnd::MainMenu;
-        else if(screen==FrontEnd::Briefing&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){instructionsToMission=true;screen=FrontEnd::Instructions;}
-        else if(screen==FrontEnd::Instructions&&event.cbutton.button==SDL_CONTROLLER_BUTTON_A){if(instructionsToMission){instructionsToMission=false;startMission();}else screen=FrontEnd::MainMenu;}
-        else if(screen==FrontEnd::Playing&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){screen=FrontEnd::Paused;game.paused=true;}
-        else if(screen==FrontEnd::Paused&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){screen=FrontEnd::Playing;game.paused=false;}
-        else if((screen==FrontEnd::Victory||screen==FrontEnd::Defeat)&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START)startMission();
+      if(event.type==SDL_CONTROLLERBUTTONDOWN&&!frontendActionConsumed) {
+        const FrontendCommand command=MapControllerCommand(event.cbutton.button);
+        frontendActionConsumed=HandleFrontendCommand(command,screen,frame,menuIndex,
+          instructionsToMission,running,game,audioDevice,audioCursor);
       }
     }
     if(screen!=lastScreen){
