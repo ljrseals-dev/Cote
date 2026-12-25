@@ -10,6 +10,7 @@
 namespace cote {
 using V3=ue::core::Vec3;
 struct Shot { V3 p,v; float life=3.0f,damage=1.0f; bool hostile=false,charged=false; };
+struct Particle { V3 p,v; float life=.5f,size=1.0f; std::uint8_t kind=0; };
 enum class EnemyKind { Patrol, Pursuit, Interceptor, Turret, Elite };
 struct Enemy { V3 p; float hp=2.0f,phase=0.0f,cooldown=0.0f; bool alive=true; EnemyKind kind=EnemyKind::Pursuit; };
 enum class State { Playing, Won, Lost };
@@ -23,6 +24,7 @@ struct Game {
  int lives=3,score=0,tick=0,invulnerable=0,chargeTicks=0,fireCooldown=0;
  State state=State::Playing; MissionPhase phase=MissionPhase::Drones; bool paused=false; DeterministicAudioBackend audio;
  std::vector<Shot> shots,enemyShots;
+ std::vector<Particle> particles;
  std::vector<Enemy> drones{
   {{-2,-1,.65f},2,0,0,true,EnemyKind::Patrol},
   {{1,-3,.65f},2,1,0,true,EnemyKind::Pursuit},
@@ -43,6 +45,14 @@ struct Game {
   track.AddKey(.16f,.32f,ue::anim::Interp::Smooth);
   track.AddKey(.32f,-.32f,ue::anim::Interp::Smooth);
   wingPlayer.Play(wingClip);
+ }
+ void Burst(const V3& at,int count,float speed,std::uint8_t kind) {
+  for(int i=0;i<count;++i) {
+   const float angle=static_cast<float>(i)*2.39996323f+static_cast<float>(tick)*.017f;
+   const float scale=speed*(.65f+.35f*static_cast<float>((i%5)+1)/5.0f);
+   particles.push_back({at,{std::cos(angle)*scale,std::sin(angle)*scale,0},
+     .32f+.04f*static_cast<float>(i%5),.65f+.12f*static_cast<float>(i%4),kind});
+  }
  }
  static float Length(float x,float y){return std::sqrt(x*x+y*y);}
  static V3 Direction(const V3& from,const V3& to){
@@ -85,11 +95,15 @@ struct Game {
   for(auto&s:shots){
    if(s.life<=0)continue;
    if(CoreVulnerable()&&std::hypot(s.p.x-8,s.p.y-8)<.9f){
-    coreHp=std::max(0.0f,coreHp-s.damage*3.0f);s.life=0;score+=100;audio.Emit(tick,AudioCue::FortressDamaged);continue;
+    coreHp=std::max(0.0f,coreHp-s.damage*3.0f);s.life=0;score+=100;
+    Burst(s.p,14,.14f,2);audio.Emit(tick,AudioCue::FortressDamaged);continue;
    }
    auto hit=[&](std::vector<Enemy>& list,int points){
     for(auto&e:list)if(e.alive&&std::hypot(s.p.x-e.p.x,s.p.y-e.p.y)<.7f){
-     e.hp-=s.damage;s.life=0;if(e.hp<=0){e.alive=false;score+=points;audio.Emit(tick,points>=500?AudioCue::DefenseDestroyed:AudioCue::EnemyDestroyed);}return true;
+     e.hp-=s.damage;s.life=0;
+     if(e.hp<=0){e.alive=false;score+=points;Burst(e.p,e.kind==EnemyKind::Turret?18:12,.15f,e.kind==EnemyKind::Turret?1:0);audio.Emit(tick,points>=500?AudioCue::DefenseDestroyed:AudioCue::EnemyDestroyed);}
+     else Burst(s.p,4,.07f,4);
+     return true;
     }return false;
    };
    if(!hit(drones,250))hit(defenses,500);
@@ -119,12 +133,14 @@ struct Game {
   for(auto&s:enemyShots){s.p.x+=s.v.x;s.p.y+=s.v.y;s.life-=1.0f/60.0f;
    if(s.life>0&&std::hypot(s.p.x-player.x,s.p.y-player.y)<.55f){if(invulnerable==0)DamagePlayer(s.damage);s.life=0;}}
   enemyShots.erase(std::remove_if(enemyShots.begin(),enemyShots.end(),[](const Shot&s){return s.life<=0;}),enemyShots.end());
+  for(auto&p:particles){p.p.x+=p.v.x;p.p.y+=p.v.y;p.v.x*=.94f;p.v.y*=.94f;p.life-=1.0f/60.0f;}
+  particles.erase(std::remove_if(particles.begin(),particles.end(),[](const Particle&p){return p.life<=0;}),particles.end());
   energy=std::min(100.0f,energy+.08f);RefreshPhase();
   if(coreHp<=0){state=State::Won;phase=MissionPhase::Complete;score+=5000;audio.Emit(tick,AudioCue::Victory);}
  }
  void DamagePlayer(float damage){
   if(invulnerable>0||state!=State::Playing)return;
-  playerHp-=damage;invulnerable=90;audio.Emit(tick,AudioCue::PlayerDamaged);
+  playerHp-=damage;invulnerable=90;Burst(player,12,.16f,3);audio.Emit(tick,AudioCue::PlayerDamaged);
   if(playerHp<=0){--lives;if(lives<=0){state=State::Lost;audio.Emit(tick,AudioCue::Defeat);return;}
    playerHp=100;player={-8,-8,.65f};velocity={0,0,0};invulnerable=150;enemyShots.clear();}
  }
