@@ -150,6 +150,11 @@ inline void PlayAudioCue(SDL_AudioDeviceID device, AudioCue cue) {
     case AudioCue::DefenseDestroyed: frequency=125.0; break;
     case AudioCue::PlayerDamaged: frequency=95.0; break;
     case AudioCue::FortressDamaged: frequency=260.0; break;
+    case AudioCue::BossTelegraph: frequency=520.0; break;
+    case AudioCue::BossAttack: frequency=145.0; break;
+    case AudioCue::BossVulnerable: frequency=740.0; break;
+    case AudioCue::BossStage: frequency=190.0; break;
+    case AudioCue::BossDestroyed: frequency=62.0; break;
     case AudioCue::Victory: frequency=880.0; break;
     case AudioCue::Defeat: frequency=70.0; break;
   }
@@ -196,9 +201,27 @@ inline void DrawFrame(SDL_Renderer* r, const Game& game, int frame) {
   SDL_SetRenderDrawColor(r, 23, 48, 64, 255);
   for (int x = 60; x < 1200; x += 50) SDL_RenderDrawLine(r, x, 55, x, 665);
   for (int y = 55; y < 665; y += 50) SDL_RenderDrawLine(r, 60, y, 1200, y);
-  Fill(r, ScreenX(8)-78, ScreenY(8)-78, 156, 156, 58, 28, 67);
-  Fill(r, ScreenX(8)-45, ScreenY(8)-45, 90, 90, 112, 38, 74);
-  Circle(r, ScreenX(8), ScreenY(8), 20, game.CoreVulnerable()?255:92, 48, 100);
+  const int bx=ScreenX(8),by=ScreenY(8);
+  const int pulse=static_cast<int>(std::sin(frame*.09f)*7.0f);
+  Fill(r,bx-78,by-78,156,156,58,28,67);
+  Fill(r,bx-45,by-45,90,90,112,38,74);
+  for(int ring=0;ring<3;++ring) {
+    const int radius=31+ring*17+pulse;
+    SDL_SetRenderDrawColor(r,game.CoreVulnerable()?255:105,game.CoreVulnerable()?110:65,game.CoreVulnerable()?175:120,255);
+    for(int segment=0;segment<32;++segment) {
+      const float a=static_cast<float>(segment)*.19634954f+frame*(.004f+ring*.002f);
+      const float b=a+.19634954f;
+      SDL_RenderDrawLine(r,bx+static_cast<int>(std::cos(a)*radius),by+static_cast<int>(std::sin(a)*radius),
+        bx+static_cast<int>(std::cos(b)*radius),by+static_cast<int>(std::sin(b)*radius));
+    }
+  }
+  SDL_SetRenderDrawColor(r,255,125,170,255);
+  for(int fin=0;fin<8;++fin) {
+    const float a=static_cast<float>(fin)*.78539816f+frame*.012f;
+    SDL_RenderDrawLine(r,bx+static_cast<int>(std::cos(a)*50),by+static_cast<int>(std::sin(a)*50),
+      bx+static_cast<int>(std::cos(a)*70),by+static_cast<int>(std::sin(a)*70));
+  }
+  Circle(r,bx,by,20+pulse/3,game.CoreVulnerable()?255:92,game.bossDamageStage==2?95:48,100);
   for (const auto& defense : game.defenses) if (defense.alive) {
     Fill(r, ScreenX(defense.p.x)-19, ScreenY(defense.p.y)-19, 38, 38, 173, 48, 65);
     Circle(r, ScreenX(defense.p.x), ScreenY(defense.p.y), 8, 255, 128, 72);
@@ -223,6 +246,9 @@ inline void DrawFrame(SDL_Renderer* r, const Game& game, int frame) {
   const int flap=static_cast<int>(std::sin(frame*.22f)*7.0f);
   const bool visible=game.invulnerable==0||(frame/5)%2==0;
   if(visible) {
+    SDL_SetRenderDrawColor(r,255,132,66,255);
+    SDL_RenderDrawLine(r,px-7,py+12,px-11,py+30+static_cast<int>(std::sin(frame*.35f)*5));
+    SDL_RenderDrawLine(r,px+7,py+12,px+11,py+30+static_cast<int>(std::sin(frame*.35f+1)*5));
     SDL_SetRenderDrawColor(r,68,245,190,255);
     SDL_RenderDrawLine(r,px-24,py+15+flap,px,py-20);
     SDL_RenderDrawLine(r,px,py-20,px+24,py+15-flap);
@@ -242,6 +268,8 @@ inline void DrawFrame(SDL_Renderer* r, const Game& game, int frame) {
   DrawText(r,"FORTRESS",934,28,2,255,135,160);
   DrawText(r,"CORE",934,52,1,190,205,220); DrawBar(r,982,50,250,game.coreHp,244,70,118);
   DrawText(r,game.CoreVulnerable()?"CORE EXPOSED":"CORE SHIELDED",934,76,1,game.CoreVulnerable()?255:180,game.CoreVulnerable()?120:185,game.CoreVulnerable()?160:205);
+  DrawText(r,"BOSS STAGE: "+std::to_string(game.bossDamageStage+1),934,90,1,255,175,195);
+  if(game.bossTelegraphTicks>0) DrawText(r,"ATTACK INCOMING",934,151,1,255,90,120);
   DrawText(r,game.phase==MissionPhase::Drones?"OBJECTIVE: CLEAR DRONES":game.phase==MissionPhase::Defenses?"OBJECTIVE: DESTROY DEFENSES":"OBJECTIVE: DESTROY CORE",934,100,1,205,220,230);
   const auto dronesLeft=std::count_if(game.drones.begin(),game.drones.end(),[](const Enemy&e){return e.alive;});
   const auto defensesLeft=std::count_if(game.defenses.begin(),game.defenses.end(),[](const Enemy&e){return e.alive;});
