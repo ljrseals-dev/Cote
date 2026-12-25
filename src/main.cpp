@@ -47,7 +47,9 @@ static bool Render(const Game&g,const std::string&path){
  V3 eye{5.0f+std::clamp((g.player.x+8)*.16f,-2.0f,2.0f),-17.0f+std::clamp((g.player.y+8)*.12f,-1.5f,1.5f),27};
  V3 look{0,0,0};auto cam=Camera3D::Create(eye,look,{0,0,1},ue::core::DegToRad(48),960.0f/540.0f,.1f,100,{0,0,960,540});
  if(!cam)return false;
- fb.value().Clear(.012f,.025f,.065f,1);SoftwareRenderer3D r(fb.value());
+ const V3 palettes[5]={{.012f,.025f,.065f},{.055f,.018f,.045f},{.012f,.055f,.075f},{.045f,.025f,.085f},{.065f,.018f,.025f}};
+ const V3 backdrop=palettes[std::clamp(g.mission-1,0,4)];
+ fb.value().Clear(backdrop.x,backdrop.y,backdrop.z,1);SoftwareRenderer3D r(fb.value());
  const auto ground=Box(23,23,.5f),platform=Box(5.5f,5.5f,1),tower=Box(2.5f,2.5f,4.2f);
  const auto ship=Box(1.25f,.38f,.28f),wing=Box(.62f,1.05f,.12f),head=Box(.42f,.42f,.3f);
  const auto tail=Box(.32f,.72f,.16f),drone=Box(.9f,.9f,.7f),turret=Box(1.1f,1.1f,1.1f),bolt=Box(.22f,.22f,.22f);
@@ -111,17 +113,28 @@ static bool CaptureGallery(const std::string& directory) {
  boss.RefreshPhase();boss.bossTelegraphTicks=22;
  Game victory;victory.state=State::Won;victory.phase=MissionPhase::Complete;victory.coreHp=0;
  Game defeat;defeat.state=State::Lost;defeat.lives=0;
+ Game ending;ending.BeginMission(5);ending.state=State::Won;ending.phase=MissionPhase::Complete;ending.coreHp=0;
  save("01-studio", [&]{DrawStudio(renderer,90);});
  save("02-console-transition", [&]{DrawConsoleIntro(renderer,75);});
  save("03-title", [&]{DrawTitle(renderer,45);});
  save("04-opening-cinematic", [&]{DrawCinematic(renderer,320);});
  save("05-main-menu", [&]{DrawMainMenu(renderer,90,0);});
  save("06-instructions", [&]{DrawInstructions(renderer);});
- save("07-mission-briefing", [&]{DrawBriefing(renderer);});
+ save("07-mission-briefing", [&]{DrawBriefing(renderer,&gameplay);});
+ for(int mission=1;mission<=5;++mission){
+  Game scene;scene.BeginMission(mission);
+  for(int tick=0;tick<48;++tick)scene.Step(.6f,.45f,tick%3==0);
+  save("mission-"+std::to_string(mission),[&]{DrawFrame(renderer,scene,48);});
+  for(auto& enemy:scene.drones)enemy.alive=false;
+  for(auto& defense:scene.defenses)defense.alive=false;
+  scene.RefreshPhase();scene.bossTelegraphTicks=22;
+  save("boss-"+std::to_string(mission),[&]{DrawFrame(renderer,scene,120);});
+ }
  save("08-gameplay", [&]{DrawFrame(renderer,gameplay,48);});
  save("09-boss-encounter", [&]{DrawFrame(renderer,boss,120);});
- save("10-victory", [&]{DrawFrame(renderer,victory,120);DrawOverlay(renderer,FrontEnd::Victory);});
- save("11-defeat", [&]{DrawFrame(renderer,defeat,120);DrawOverlay(renderer,FrontEnd::Defeat);});
+ save("10-victory", [&]{DrawFrame(renderer,ending,120);DrawOverlay(renderer,FrontEnd::Victory,&ending);});
+ save("11-defeat", [&]{DrawFrame(renderer,defeat,120);DrawOverlay(renderer,FrontEnd::Defeat,&defeat);});
+ save("12-credits", [&]{DrawCredits(renderer);});
  SDL_DestroyRenderer(renderer);SDL_FreeSurface(surface);
  return ok;
 }
@@ -188,8 +201,8 @@ static bool AcceptancePlaythrough() {
  FrontEnd victoryScreen=ResolveGameplayScreen(FrontEnd::Playing,victory);
  bool victoryRestart=won&&victoryScreen==FrontEnd::Victory&&
   HandleFrontendCommand(FrontendCommand::Confirm,victoryScreen,frame,menu,instructionsToMission,running,victory,0,audioCursor)&&
-  victoryScreen==FrontEnd::Playing&&victory.state==State::Playing&&victory.lives==3&&victory.score==0;
- ok&=Test("victory presentation restarts through production dispatcher",victoryRestart);
+  victoryScreen==FrontEnd::Briefing&&victory.mission==2&&victory.state==State::Playing&&victory.lives==3;
+ ok&=Test("mission victory advances to the next campaign briefing",victoryRestart);
 
  Game defeat;int defeatTicks=0;
  for(;defeatTicks<12000&&defeat.state==State::Playing;++defeatTicks)defeat.Step(0,0,false);
@@ -206,8 +219,19 @@ static bool AcceptancePlaythrough() {
   replayA.Step(x,y,(i%3)==0);replayB.Step(x,y,(i%3)==0);
  }
  ok&=Test("full simulation replay is deterministic for identical player inputs",SameReplay(replayA,replayB));
+ int campaignMission=1;bool campaignComplete=true;int campaignTicks=0;
+ Game campaign;
+ for(;campaignMission<=5;++campaignMission){
+  if(campaignMission>1)campaign.AdvanceMission();
+  int elapsed=0;
+  for(;elapsed<48000&&campaign.state==State::Playing;++elapsed)
+   StepAcceptancePilot(campaign,elapsed+campaignMission*97);
+  campaignTicks+=elapsed;
+  if(campaign.state!=State::Won||campaign.mission!=campaignMission){campaignComplete=false;break;}
+ }
+ ok&=Test("production-input acceptance completes all five campaign bosses",campaignComplete&&campaignMission==6);
  std::cout<<"acceptance_ticks victory="<<victoryTicks<<" defeat="<<defeatTicks
-          <<" replay="<<replayA.tick<<"\n";
+          <<" replay="<<replayA.tick<<" campaign="<<campaignTicks<<"\n";
  return ok;
 }
 static bool SelfTest(){
@@ -245,6 +269,18 @@ static bool SelfTest(){
  for(auto&e:phaseTest.defenses)e.alive=false;
  phaseTest.RefreshPhase();
  ok&=Test("mission progression advances through defenses to core",defensePhase&&phaseTest.phase==MissionPhase::Core);
+ Game missionOne,missionTwo,missionThree,missionFour,missionFive;
+ missionTwo.BeginMission(2);missionThree.BeginMission(3);missionFour.BeginMission(4);missionFive.BeginMission(5);
+ ok&=Test("five missions have distinct enemy and defense compositions",
+   missionOne.mission==1&&missionTwo.drones.size()==5&&missionTwo.defenses.size()==3&&
+   missionThree.drones.size()==6&&missionThree.defenses.size()==4&&
+   missionFour.drones.size()==7&&missionFour.defenses.size()==4&&
+   missionFive.drones.size()==8&&missionFive.defenses.size()==5);
+ ok&=Test("campaign difficulty scales enemy and final-core durability",
+   missionFive.drones.front().hp>missionTwo.drones.front().hp&&missionFive.coreHp>missionTwo.coreHp);
+ Game transition;transition.score=1234;transition.AdvanceMission();
+ ok&=Test("campaign transition preserves score and resets mission simulation",
+   transition.mission==2&&transition.score==1234&&transition.tick==0&&transition.state==State::Playing);
  Game unlock;for(auto&e:unlock.drones)e.alive=false;for(auto&e:unlock.defenses)e.alive=false;unlock.RefreshPhase();
  unlock.shots.push_back({{8,8,.7f},{0,0,0},1,40,false,true});unlock.Step(0,0,false);
  ok&=Test("core unlock and core damage",unlock.CoreVulnerable()&&unlock.coreHp<100);
@@ -287,7 +323,7 @@ static bool SelfTest(){
  ok&=Test("console intro completes into title",AdvancePresentation(FrontEnd::ConsoleIntro,149)==FrontEnd::ConsoleIntro&&AdvancePresentation(FrontEnd::ConsoleIntro,150)==FrontEnd::Title);
  ok&=Test("opening cinematic completes into main menu",AdvancePresentation(FrontEnd::Cinematic,599)==FrontEnd::Cinematic&&AdvancePresentation(FrontEnd::Cinematic,600)==FrontEnd::MainMenu);
  ok&=Test("cinematic skip returns to main menu",SkipCinematic()==FrontEnd::MainMenu);
- ok&=Test("menu navigation wraps in both directions",MoveMenuSelection(0,-1)==3&&MoveMenuSelection(3,1)==0&&MoveMenuSelection(1,1)==2);
+ ok&=Test("menu navigation wraps in both directions",MoveMenuSelection(0,-1)==4&&MoveMenuSelection(4,1)==0&&MoveMenuSelection(1,1)==2);
  ok&=Test("keyboard and controller share canonical navigation mapping",
    MapKeyboardCommand(SDLK_UP)==FrontendCommand::Up&&MapControllerCommand(SDL_CONTROLLER_BUTTON_DPAD_UP)==FrontendCommand::Up&&
    MapKeyboardCommand(SDLK_DOWN)==FrontendCommand::Down&&MapControllerCommand(SDL_CONTROLLER_BUTTON_DPAD_DOWN)==FrontendCommand::Down);

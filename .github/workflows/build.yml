@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(find Cote/build/screenshots -maxdepth 1 -type f -name '*.png' | wc -l)" -eq 11
+          test "$(find Cote/build/screenshots -maxdepth 1 -type f -name '*.png' | wc -l)" -eq 22
           for image in Cote/build/screenshots/*.png; do
             signature="$(od -An -tx1 -N8 "$image" | tr -d ' \n')"
             test "$signature" = "89504e470d0a1a0a"
@@ -97,6 +97,18 @@ jobs:
           tar -czf release/cote-linux-x86_64.tar.gz -C release cote-linux-x86_64
           (cd release && sha256sum cote-linux-x86_64.tar.gz > cote-linux-x86_64.tar.gz.sha256 && sha256sum -c cote-linux-x86_64.tar.gz.sha256)
           cat release/cote-linux-x86_64.tar.gz.sha256
+      - name: Verify extracted Linux desktop package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/cote-package-check
+          tar -xzf release/cote-linux-x86_64.tar.gz -C /tmp/cote-package-check
+          cd /tmp/cote-package-check/cote-linux-x86_64
+          sha256sum -c cote.sha256
+          ./cote --version
+          ./cote --self-test
+          ./cote --smoke-test
+          ./cote --acceptance-playthrough
       - name: Upload Linux desktop release package
         uses: actions/upload-artifact@v4
         with:

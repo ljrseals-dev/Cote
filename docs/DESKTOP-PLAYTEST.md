@@ -1,4 +1,4 @@
-# Cote Mission 1-1 — Desktop Playtest Record
+# Cote Five-Mission Campaign — Desktop Playtest Record
 
 This checklist is for a real interactive desktop session. A headless CI pass or generated PNG is not a human playthrough.
 
@@ -59,6 +59,21 @@ This checklist is for a real interactive desktop session. A headless CI pass or 
 - [ ] Restart resets the mission.
 - [ ] Return-to-title navigation works.
 
+## Five-mission campaign
+- [ ] New Campaign starts Mission 1 with a clean score and three lives.
+- [ ] Mission 1 briefing, environment, enemy formation and boss encounter are playable.
+- [ ] Mission 2 uses its distinct Ashen Defense Grid palette and enemy/defense formation.
+- [ ] Mission 3 uses its distinct Orbital Ruins palette and enemy/defense formation.
+- [ ] Mission 4 uses its distinct Void Intercept palette and enemy/defense formation.
+- [ ] Mission 5 uses its distinct Citadel palette, highest encounter density and final boss difficulty.
+- [ ] Every mission requires clearing its own drones and defensive installations before its boss core becomes vulnerable.
+- [ ] Every boss has readable telegraphs, attack patterns, vulnerability windows and damage stages.
+- [ ] Mission victory advances to the next briefing without resetting campaign score.
+- [ ] Current-mission restart resets the encounter while preserving campaign score.
+- [ ] Fifth mission victory displays CAMPAIGN COMPLETE and reaches original credits.
+- [ ] Credits return to the main menu; New Campaign resets progression.
+- [ ] Defeat and retry work on missions 1 through 5.
+
 ## Controller and audio
 
 - [ ] Controller left stick moves the ship.
@@ -95,7 +110,7 @@ Attach or link:
 
 ## Sign-off
 
-- Human completed the full mission: NOT VERIFIED
+- Human completed the full campaign: NOT VERIFIED
 - Human intentionally reached defeat: NOT VERIFIED
 - Keyboard and controller coverage: NOT VERIFIED
 - Audio playback: NOT VERIFIED

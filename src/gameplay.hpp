@@ -21,7 +21,7 @@ struct DeterministicAudioBackend { std::vector<AudioEvent> events; void Emit(int
 struct Game {
  V3 player{-8,-8,.65f},velocity{};
  float playerHp=100,coreHp=100,energy=100,wing=0;
- int lives=3,score=0,tick=0,invulnerable=0,chargeTicks=0,fireCooldown=0;
+ int lives=3,score=0,tick=0,invulnerable=0,chargeTicks=0,fireCooldown=0,mission=1;
  int coreVulnerabilityTicks=0,coreWindowCooldown=0,bossTelegraphTicks=0,bossAttackCooldown=0,bossAttackPattern=0,bossDamageStage=0;
  State state=State::Playing; MissionPhase phase=MissionPhase::Drones; bool paused=false; DeterministicAudioBackend audio;
  std::vector<Shot> shots,enemyShots;
@@ -47,6 +47,52 @@ struct Game {
   track.AddKey(.32f,-.32f,ue::anim::Interp::Smooth);
   wingPlayer.Play(wingClip);
  }
+ void ConfigureMission() {
+  mission=std::clamp(mission,1,5);
+  if(mission==1)return;
+  const float enemyHp=2.0f+static_cast<float>(mission-1)*.65f;
+  const float turretHp=5.0f+static_cast<float>(mission-1)*1.1f;
+  drones.clear();defenses.clear();
+  auto addDrone=[&](float x,float y,EnemyKind kind,float phase) {
+   drones.push_back({{x,y,.65f},enemyHp,phase,0,true,kind});
+  };
+  auto addTurret=[&](float x,float y,float cooldown) {
+   defenses.push_back({{x,y,1.2f},turretHp,static_cast<float>(mission)*.7f,cooldown,true,EnemyKind::Turret});
+  };
+  if(mission==2) {
+   addDrone(-6,-1,EnemyKind::Patrol,0);addDrone(-2,3,EnemyKind::Pursuit,1);
+   addDrone(2,-3,EnemyKind::Interceptor,2);addDrone(5,2,EnemyKind::Elite,3);
+   addDrone(-5,6,EnemyKind::Pursuit,4);
+   addTurret(2,7,.8f);addTurret(6,7,1.2f);addTurret(8,3,1.6f);
+  } else if(mission==3) {
+   addDrone(-7,-5,EnemyKind::Interceptor,0);addDrone(-4,1,EnemyKind::Elite,1);
+   addDrone(0,-5,EnemyKind::Pursuit,2);addDrone(4,-1,EnemyKind::Patrol,3);
+   addDrone(-2,6,EnemyKind::Elite,4);addDrone(5,5,EnemyKind::Interceptor,5);
+   addTurret(-1,8,.7f);addTurret(3,8,1.0f);addTurret(7,6,1.3f);addTurret(8,1,1.6f);
+  } else if(mission==4) {
+   addDrone(-8,-6,EnemyKind::Elite,0);addDrone(-6,0,EnemyKind::Interceptor,1);
+   addDrone(-2,-4,EnemyKind::Pursuit,2);addDrone(2,-1,EnemyKind::Elite,3);
+   addDrone(5,1,EnemyKind::Interceptor,4);addDrone(-3,7,EnemyKind::Pursuit,5);
+   addDrone(4,7,EnemyKind::Patrol,6);
+   addTurret(-2,8,.6f);addTurret(2,8,.8f);addTurret(6,8,1.0f);addTurret(8,3,1.2f);
+  } else {
+   addDrone(-8,-7,EnemyKind::Elite,0);addDrone(-7,-1,EnemyKind::Interceptor,1);
+   addDrone(-4,4,EnemyKind::Pursuit,2);addDrone(0,-6,EnemyKind::Elite,3);
+   addDrone(3,-2,EnemyKind::Interceptor,4);addDrone(6,2,EnemyKind::Elite,5);
+   addDrone(-1,7,EnemyKind::Pursuit,6);addDrone(5,7,EnemyKind::Interceptor,7);
+   addTurret(-4,8,.45f);addTurret(0,8,.6f);addTurret(4,8,.75f);
+   addTurret(8,4,.9f);addTurret(8,0,1.05f);
+  }
+  coreHp=100.0f+static_cast<float>(mission-1)*22.0f;
+ }
+ void BeginMission(int number,bool resetScore=false) {
+  const int total=resetScore?0:score;
+  *this=Game{};
+  score=total;mission=std::clamp(number,1,5);ConfigureMission();
+ }
+ void Restart(){BeginMission(1,true);}
+ void RestartCurrentMission(){BeginMission(mission,false);}
+ void AdvanceMission(){if(mission<5)BeginMission(mission+1,false);}
  void Burst(const V3& at,int count,float speed,std::uint8_t kind) {
   for(int i=0;i<count;++i) {
    const float angle=static_cast<float>(i)*2.39996323f+static_cast<float>(tick)*.017f;
@@ -68,7 +114,7 @@ struct Game {
  void RefreshPhase(){
   if(CoreUnlocked()) {
    if(phase!=MissionPhase::Core) {
-    coreVulnerabilityTicks=120; coreWindowCooldown=210; bossAttackCooldown=75;
+    coreVulnerabilityTicks=std::max(65,120-(mission-1)*10); coreWindowCooldown=std::max(105,210-(mission-1)*18); bossAttackCooldown=std::max(42,75-(mission-1)*7);
     audio.Emit(tick,AudioCue::BossVulnerable);
    }
    phase=MissionPhase::Core;
@@ -85,22 +131,22 @@ struct Game {
    if(bossTelegraphTicks==0) {
     const V3 origin{8,8,1.2f}; const V3 aim=Direction(origin,player);
     const float base=std::atan2(aim.y,aim.x);
-    const int count=bossAttackPattern==0?5:(bossAttackPattern==1?8:3);
+    const int count=(bossAttackPattern==0?5:(bossAttackPattern==1?8:3))+std::min(3,mission-1);
     for(int i=0;i<count;++i) {
      float angle=base;
      if(bossAttackPattern==0) angle+=(-.72f+.36f*static_cast<float>(i));
      else if(bossAttackPattern==1) angle=static_cast<float>(i)*.785398163f;
      else angle+=(-.28f+.28f*static_cast<float>(i));
-     const float speed=bossAttackPattern==1?.105f:(bossDamageStage==0?.145f:.17f);
-     enemyShots.push_back({origin,{std::cos(angle)*speed,std::sin(angle)*speed,0},5.0f,12.0f,true,false});
+     const float speed=(bossAttackPattern==1?.105f:(bossDamageStage==0?.145f:.17f))*(1.0f+.055f*static_cast<float>(mission-1));
+     enemyShots.push_back({origin,{std::cos(angle)*speed,std::sin(angle)*speed,0},5.0f,12.0f+2.0f*static_cast<float>(mission-1),true,false});
     }
     Burst(origin,18,.12f,2); audio.Emit(tick,AudioCue::BossAttack);
-    bossAttackCooldown=std::max(105,180-bossDamageStage*25);
+    bossAttackCooldown=std::max(62,180-bossDamageStage*25-(mission-1)*15);
    }
   } else if(bossAttackCooldown>0) --bossAttackCooldown;
   else { bossTelegraphTicks=45; bossAttackPattern=(bossAttackPattern+1)%3; audio.Emit(tick,AudioCue::BossTelegraph); }
  }
- void Restart(){*this=Game{};}
+
  void Step(float dx,float dy,bool fire,bool charge=false){
   if(state!=State::Playing||paused)return;
   ++tick; if(invulnerable>0)--invulnerable; if(fireCooldown>0)--fireCooldown;
@@ -156,13 +202,13 @@ struct Game {
    e.cooldown-=1.0f/60.0f;
    if(e.cooldown<=0&&std::hypot(player.x-e.p.x,player.y-e.p.y)<13){
     V3 aim=Direction(e.p,player);enemyShots.push_back({e.p,{aim.x*.16f,aim.y*.16f,0},4,12,true,false});audio.Emit(tick,AudioCue::EnemyFire);
-    e.cooldown=e.kind==EnemyKind::Elite?.9f:1.8f;
+    e.cooldown=(e.kind==EnemyKind::Elite?.9f:1.8f)*std::max(.48f,1.0f-.09f*static_cast<float>(mission-1));
    }
    if(std::hypot(player.x-e.p.x,player.y-e.p.y)<.65f&&invulnerable==0)DamagePlayer(15);
   }
   for(auto&e:defenses)if(e.alive){
    e.cooldown-=1.0f/60.0f;
-   if(e.cooldown<=0){V3 aim=Direction(e.p,player);enemyShots.push_back({e.p,{aim.x*.13f,aim.y*.13f,0},5,10,true,false});audio.Emit(tick,AudioCue::EnemyFire);e.cooldown=2.2f;}
+   if(e.cooldown<=0){V3 aim=Direction(e.p,player);enemyShots.push_back({e.p,{aim.x*.13f*(1.0f+.04f*(mission-1)),aim.y*.13f*(1.0f+.04f*(mission-1)),0},5,10.0f+1.5f*(mission-1),true,false});audio.Emit(tick,AudioCue::EnemyFire);e.cooldown=2.2f*std::max(.5f,1.0f-.08f*(mission-1));}
   }
   for(auto&s:enemyShots){s.p.x+=s.v.x;s.p.y+=s.v.y;s.life-=1.0f/60.0f;
    if(s.life>0&&std::hypot(s.p.x-player.x,s.p.y-player.y)<.55f){if(invulnerable==0)DamagePlayer(s.damage);s.life=0;}}
