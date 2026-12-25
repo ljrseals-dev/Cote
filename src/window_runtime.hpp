@@ -280,6 +280,52 @@ inline void PlayPresentationTone(SDL_AudioDeviceID device,int frequency,int mill
   if(SDL_GetQueuedAudioSize(device)>rate*sizeof(Sint16)/2)return;
   if(SDL_QueueAudio(device,samples.data(),static_cast<Uint32>(samples.size()*sizeof(Sint16)))!=0)SDL_ClearQueuedAudio(device);
 }
+inline std::vector<Sint16> BuildOriginalMusicSamples(FrontEnd screen,uint64_t firstSample,int count) {
+  constexpr int rate=22050;
+  constexpr uint64_t beatSamples=static_cast<uint64_t>(rate/4);
+  int root[8]={48,55,51,58,48,55,53,58};
+  if(screen==FrontEnd::MainMenu||screen==FrontEnd::Instructions||screen==FrontEnd::Briefing)
+    {const int notes[8]={53,60,65,60,56,63,68,63};std::copy(notes,notes+8,root);}
+  else if(screen==FrontEnd::Playing||screen==FrontEnd::Paused)
+    {const int notes[8]={40,47,52,55,43,50,55,59};std::copy(notes,notes+8,root);}
+  else if(screen==FrontEnd::Victory)
+    {const int notes[8]={60,67,64,72,60,67,72,76};std::copy(notes,notes+8,root);}
+  else if(screen==FrontEnd::Defeat)
+    {const int notes[8]={50,57,53,60,50,57,53,58};std::copy(notes,notes+8,root);}
+  std::vector<Sint16> samples(static_cast<size_t>(std::max(0,count)));
+  for(int i=0;i<count;++i) {
+    const uint64_t absolute=firstSample+static_cast<uint64_t>(i);
+    const uint64_t beat=(absolute/beatSamples)%8;
+    const double local=static_cast<double>(absolute%beatSamples)/static_cast<double>(beatSamples);
+    const int midi=root[beat];
+    const double bass=440.0*std::pow(2.0,(static_cast<double>(midi)-69.0)/12.0);
+    const double lead=440.0*std::pow(2.0,(static_cast<double>(midi+12+(beat%2?7:0))-69.0)/12.0);
+    const double t=static_cast<double>(absolute)/rate;
+    const double pluck=std::max(0.0,1.0-local*1.45);
+    const double wave=.18*std::sin(6.283185307179586*bass*t)+
+      .13*pluck*std::sin(6.283185307179586*lead*t)+
+      .035*std::sin(6.283185307179586*(bass*1.5)*t);
+    samples[static_cast<size_t>(i)]=static_cast<Sint16>(std::clamp(wave,-.95,.95)*10500.0);
+  }
+  return samples;
+}
+inline bool UsesBackgroundMusic(FrontEnd screen) {
+  return screen==FrontEnd::Cinematic||screen==FrontEnd::MainMenu||
+    screen==FrontEnd::Instructions||screen==FrontEnd::Briefing||
+    screen==FrontEnd::Playing||screen==FrontEnd::Paused||
+    screen==FrontEnd::Victory||screen==FrontEnd::Defeat;
+}
+inline void MaintainOriginalMusic(SDL_AudioDeviceID device,FrontEnd screen,uint64_t& cursor) {
+  if(device==0||!UsesBackgroundMusic(screen))return;
+  constexpr int rate=22050;
+  if(SDL_GetQueuedAudioSize(device)>static_cast<Uint32>(rate*sizeof(Sint16)/3))return;
+  auto samples=BuildOriginalMusicSamples(screen,cursor,rate/2);
+  if(SDL_QueueAudio(device,samples.data(),static_cast<Uint32>(samples.size()*sizeof(Sint16)))!=0) {
+    SDL_ClearQueuedAudio(device);
+    return;
+  }
+  cursor+=samples.size();
+}
 inline void DrawPanel(SDL_Renderer* r,int x,int y,int w,int h) {
   Fill(r,x,y,w,h,8,18,34);
   SDL_SetRenderDrawColor(r,48,117,139,255);
@@ -536,7 +582,7 @@ inline int RunWindow(Game& game) {
     }
   };
   openFirstController();
-  bool running=true,fullscreen=false,instructionsToMission=false; FrontEnd screen=FrontEnd::Studio,lastScreen=FrontEnd::Defeat; int frame=0,menuIndex=0; size_t audioCursor=0;
+  bool running=true,fullscreen=false,instructionsToMission=false; FrontEnd screen=FrontEnd::Studio,lastScreen=FrontEnd::Defeat; int frame=0,menuIndex=0; size_t audioCursor=0; uint64_t musicCursor=0;
   Uint64 previous=SDL_GetPerformanceCounter();double accumulator=0.0;const double step=1.0/60.0;
   auto startMission=[&](){game.Restart();game.paused=false;audioCursor=0;screen=FrontEnd::Playing;};
   while(running) {
@@ -570,6 +616,8 @@ inline int RunWindow(Game& game) {
       }
     }
     if(screen!=lastScreen){
+      if(audioDevice!=0)SDL_ClearQueuedAudio(audioDevice);
+      musicCursor=0;
       int tone=360;
       if(screen==FrontEnd::Studio)tone=220;else if(screen==FrontEnd::ConsoleIntro)tone=310;
       else if(screen==FrontEnd::Title)tone=440;else if(screen==FrontEnd::Cinematic)tone=180;
@@ -601,6 +649,7 @@ inline int RunWindow(Game& game) {
       accumulator-=step;
     }
     if(screen==FrontEnd::Playing&&(game.state==State::Won||game.state==State::Lost))screen=game.state==State::Won?FrontEnd::Victory:FrontEnd::Defeat;
+    MaintainOriginalMusic(audioDevice,screen,musicCursor);
     if(screen==FrontEnd::Studio)DrawStudio(renderer,frame);
     else if(screen==FrontEnd::ConsoleIntro)DrawConsoleIntro(renderer,frame);
     else if(screen==FrontEnd::Title)DrawTitle(renderer,frame);
