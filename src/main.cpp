@@ -27,7 +27,7 @@ static Mesh3D Box(float x,float y,float z){
  Face(m,{-a,b,c},{a,b,c},{a,b,-c},{-a,b,-c},{0,1,0});
  Face(m,{-a,-b,-c},{a,-b,-c},{a,-b,c},{-a,-b,c},{0,-1,0});return m;
 }
-static ue::graphics::three_d::Mat4 At(V3 p){
+static Mat4 At(V3 p){
  Mat4 m=Mat4::Identity();m.At(0,3)=p.x;m.At(1,3)=p.y;m.At(2,3)=p.z;return m;
 }
 static bool Draw(SoftwareRenderer3D&r,const Mesh3D&m,V3 p,V3 color,const Camera3D&c){
@@ -35,16 +35,16 @@ static bool Draw(SoftwareRenderer3D&r,const Mesh3D&m,V3 p,V3 color,const Camera3
  a.lightDirection={-.35f,-.45f,.82f};a.doubleSided=true;return(bool)r.DrawMesh(m,At(p),c,a);
 }
 static void Bar(Framebuffer&fb,int x,int y,int w,float amount,V3 color){
- amount=std::clamp(amount,0.0f,1.0f);for(int yy=y;yy<y+9;++yy)for(int xx=x;xx<x+w;++xx)
-  fb.SetPixel(xx,yy,.025f,.045f,.075f,1);
- for(int yy=y+1;yy<y+8;++yy)for(int xx=x+1;xx<x+1+(int)((w-2)*amount);++xx)
-  fb.SetPixel(xx,yy,color.x,color.y,color.z,1);
+ amount=std::clamp(amount,0.0f,1.0f);
+ for(int yy=y;yy<y+9;++yy)for(int xx=x;xx<x+w;++xx)fb.SetPixel(xx,yy,.025f,.045f,.075f,1);
+ for(int yy=y+1;yy<y+8;++yy)for(int xx=x+1;xx<x+1+(int)((w-2)*amount);++xx)fb.SetPixel(xx,yy,color.x,color.y,color.z,1);
 }
 static bool Render(const Game&g,const std::string&path){
  auto fb=Framebuffer::Create(960,540);if(!fb)return false;
  V3 eye{5.0f+std::clamp((g.player.x+8)*.16f,-2.0f,2.0f),-17.0f+std::clamp((g.player.y+8)*.12f,-1.5f,1.5f),27};
  V3 look{0,0,0};auto cam=Camera3D::Create(eye,look,{0,0,1},ue::core::DegToRad(48),960.0f/540.0f,.1f,100,{0,0,960,540});
- if(!cam)return false;fb.value().Clear(.012f,.025f,.065f,1);SoftwareRenderer3D r(fb.value());
+ if(!cam)return false;
+ fb.value().Clear(.012f,.025f,.065f,1);SoftwareRenderer3D r(fb.value());
  const auto ground=Box(23,23,.5f),platform=Box(5.5f,5.5f,1),tower=Box(2.5f,2.5f,4.2f);
  const auto ship=Box(1.25f,.38f,.28f),wing=Box(.62f,1.05f,.12f),head=Box(.42f,.42f,.3f);
  const auto tail=Box(.32f,.72f,.16f),drone=Box(.9f,.9f,.7f),turret=Box(1.1f,1.1f,1.1f),bolt=Box(.22f,.22f,.22f);
@@ -63,7 +63,6 @@ static bool Render(const Game&g,const std::string&path){
  for(const auto&e:g.defenses)if(e.alive)Draw(r,turret,e.p,{.75f,.22f,.34f},cam.value());
  for(const auto&s:g.shots)Draw(r,bolt,{s.p.x,s.p.y,.85f},s.charged?V3{.2f,.9f,1}:V3{.95f,.82f,.2f},cam.value());
  for(const auto&s:g.enemyShots)Draw(r,bolt,{s.p.x,s.p.y,.85f},{1,.18f,.12f},cam.value());
- // Screen-space HUD; deliberately independent of camera movement.
  Bar(fb.value(),24,22,190,g.playerHp/100.0f,{.12f,.88f,.62f});
  Bar(fb.value(),24,36,190,g.energy/100.0f,{.2f,.65f,1});
  Bar(fb.value(),746,22,190,g.coreHp/100.0f,g.CoreVulnerable()?V3{1,.22f,.48f}:V3{.35f,.25f,.3f});
@@ -72,8 +71,7 @@ static bool Render(const Game&g,const std::string&path){
  for(size_t i=0,j=0;i<rgba.size();i+=4,j+=3){im.rgb[j]=ue::pipeline::ToByte(ue::pipeline::LinearToSrgb(rgba[i]));im.rgb[j+1]=ue::pipeline::ToByte(ue::pipeline::LinearToSrgb(rgba[i+1]));im.rgb[j+2]=ue::pipeline::ToByte(ue::pipeline::LinearToSrgb(rgba[i+2]));}
  auto png=EncodePng(im);return png&&WriteFile(path,png.value()).ok();
 }
-static bool Test(const char*name,bool ok){std::cout<<(ok?"PASS ":"FAIL ")<<name<<"
-";return ok;}
+static bool Test(const char*name,bool ok){std::cout<<(ok?"PASS ":"FAIL ")<<name<<"\n";return ok;}
 static bool SelfTest(){
  bool ok=true;
  Game movement;for(int i=0;i<20;++i)movement.Step(1,1,false);
@@ -94,8 +92,8 @@ static bool SelfTest(){
  ok&=Test("fortress core vulnerability gating",!gate.CoreVulnerable()&&gate.coreHp==100);
  Game target;target.shots.push_back({target.drones[0].p,{0,0,0},1,5,false,false});target.Step(0,0,false);
  ok&=Test("projectile collision and enemy destruction",!target.drones[0].alive);
- Game turret;turret.shots.push_back({turret.defenses[0].p,{0,0,0},1,6,false,true});turret.Step(0,0,false);
- ok&=Test("defensive installation destruction",!turret.defenses[0].alive);
+ Game turretTest;turretTest.shots.push_back({turretTest.defenses[0].p,{0,0,0},1,6,false,true});turretTest.Step(0,0,false);
+ ok&=Test("defensive installation destruction",!turretTest.defenses[0].alive);
  Game unlock;for(auto&e:unlock.drones)e.alive=false;for(auto&e:unlock.defenses)e.alive=false;unlock.RefreshPhase();
  unlock.shots.push_back({{8,8,.7f},{0,0,0},1,40,false,true});unlock.Step(0,0,false);
  ok&=Test("core unlock and core damage",unlock.CoreVulnerable()&&unlock.coreHp<100);
@@ -117,25 +115,15 @@ static bool SelfTest(){
 }
 int main(int argc,char**argv){using namespace cote;
  if(argc>1&&std::string(argv[1])=="--self-test")return SelfTest()?0:1;
- if(argc>1&&std::string(argv[1])=="--screenshot"){Game g;for(int i=0;i<48;++i)g.Step(.6f,.45f,i%3==0);std::string p=argc>2?argv[2]:"cote-mission-1-1.png";if(!Render(g,p)){std::cerr<<"screenshot render failed
-";return 2;}std::cout<<"screenshot="<<p<<" tick="<<g.tick<<" core_hp="<<g.coreHp<<"
-";return 0;}
- Game g;std::cout<<"COTE // MISSION 1-1: THE ALIEN FORTRESS
-W/A/S/D move, F fire, C charge, P pause, R restart, Q quit.
-";
+ if(argc>1&&std::string(argv[1])=="--screenshot"){Game g;for(int i=0;i<48;++i)g.Step(.6f,.45f,i%3==0);std::string p=argc>2?argv[2]:"cote-mission-1-1.png";if(!Render(g,p)){std::cerr<<"screenshot render failed\n";return 2;}std::cout<<"screenshot="<<p<<" tick="<<g.tick<<" core_hp="<<g.coreHp<<"\n";return 0;}
+ Game g;std::cout<<"COTE // MISSION 1-1: THE ALIEN FORTRESS\nW/A/S/D move, F fire, C charge, P pause, R restart, Q quit.\n";
  char c;while(std::cin>>c&&c!='q'&&c!='Q'){
-  if(c=='p'||c=='P'){g.paused=!g.paused;std::cout<<(g.paused?"PAUSED
-":"RESUMED
-");continue;}
-  if(c=='r'||c=='R'){g.Restart();std::cout<<"MISSION RESTARTED
-";continue;}
+  if(c=='p'||c=='P'){g.paused=!g.paused;std::cout<<(g.paused?"PAUSED\n":"RESUMED\n");continue;}
+  if(c=='r'||c=='R'){g.Restart();std::cout<<"MISSION RESTARTED\n";continue;}
   if(!g.paused){float x=0,y=0;if(c=='a'||c=='A')x=-1;if(c=='d'||c=='D')x=1;if(c=='w'||c=='W')y=1;if(c=='s'||c=='S')y=-1;g.Step(x,y,c=='f'||c=='F',c=='c'||c=='C');}
   std::cout<<"tick "<<g.tick<<" score "<<g.score<<" shields "<<g.playerHp<<" lives "<<g.lives<<" energy "<<g.energy<<" core "<<g.coreHp<<"% ";
-  std::cout<<(g.phase==MissionPhase::Drones?"DRONES":g.phase==MissionPhase::Defenses?"DEFENSES":g.phase==MissionPhase::Core?"CORE EXPOSED":"COMPLETE")<<"
-";
-  if(g.state!=State::Playing)std::cout<<(g.state==State::Won?"FORTRESS DESTROYED — VICTORY
-":"SHIP LOST — GAME OVER
-");
+  std::cout<<(g.phase==MissionPhase::Drones?"DRONES":g.phase==MissionPhase::Defenses?"DEFENSES":g.phase==MissionPhase::Core?"CORE EXPOSED":"COMPLETE")<<"\n";
+  if(g.state!=State::Playing)std::cout<<(g.state==State::Won?"FORTRESS DESTROYED — VICTORY\n":"SHIP LOST — GAME OVER\n");
  }
  return 0;
 }
