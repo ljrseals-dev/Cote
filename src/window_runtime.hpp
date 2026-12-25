@@ -24,6 +24,52 @@ inline void Circle(SDL_Renderer* r, int cx, int cy, int radius, Uint8 red, Uint8
     SDL_RenderDrawLine(r, cx - half, cy + y, cx + half, cy + y);
   }
 }
+inline void DrawEnemy(SDL_Renderer* r,const Enemy& enemy,int frame) {
+  const int x=ScreenX(enemy.p.x),y=ScreenY(enemy.p.y);
+  const int pulse=static_cast<int>(std::sin(enemy.phase*5.0f)*3.0f);
+  switch(enemy.kind) {
+    case EnemyKind::Patrol:
+      Circle(r,x,y,12,232,112,48);
+      SDL_SetRenderDrawColor(r,255,205,112,255);
+      SDL_RenderDrawLine(r,x-15,y,x+15,y);
+      SDL_RenderDrawLine(r,x,y-15,x,y+15);
+      Circle(r,x,y,4,255,232,170);
+      break;
+    case EnemyKind::Pursuit:
+      SDL_SetRenderDrawColor(r,255,92,62,255);
+      SDL_RenderDrawLine(r,x,y-15,x-13,y+11);
+      SDL_RenderDrawLine(r,x-13,y+11,x+13,y+11);
+      SDL_RenderDrawLine(r,x+13,y+11,x,y-15);
+      Circle(r,x,y+1,4,255,220,155);
+      break;
+    case EnemyKind::Interceptor: {
+      const int wing=16+pulse;
+      SDL_SetRenderDrawColor(r,255,170,62,255);
+      SDL_RenderDrawLine(r,x-wing,y+8,x,y-7);
+      SDL_RenderDrawLine(r,x,y-7,x+wing,y+8);
+      SDL_RenderDrawLine(r,x-wing,y+8,x,y+3);
+      SDL_RenderDrawLine(r,x,y+3,x+wing,y+8);
+      Circle(r,x,y,5,255,238,175);
+      break;
+    }
+    case EnemyKind::Elite:
+      Circle(r,x,y,19,190,65,150);
+      Circle(r,x,y,12,255,105,174);
+      Circle(r,x,y,5,255,225,245);
+      SDL_SetRenderDrawColor(r,255,170,220,255);
+      for(int a=0;a<4;++a) {
+        const float angle=enemy.phase*1.8f+static_cast<float>(a)*1.5707963f;
+        const int ex=x+static_cast<int>(std::cos(angle)*23.0f);
+        const int ey=y+static_cast<int>(std::sin(angle)*23.0f);
+        SDL_RenderDrawLine(r,x,y,ex,ey);
+      }
+      break;
+    case EnemyKind::Turret:
+      Circle(r,x,y,12,190,55,75);
+      break;
+  }
+  (void)frame;
+}
 inline std::array<Uint8, 7> Glyph(char c) {
   switch (static_cast<char>(std::toupper(static_cast<unsigned char>(c)))) {
     case 'A': return {{14,17,17,31,17,17,17}};
@@ -132,6 +178,14 @@ inline void DrawPanel(SDL_Renderer* r,int x,int y,int w,int h) {
 }
 inline void DrawFrame(SDL_Renderer* r, const Game& game, int frame) {
   SDL_SetRenderDrawColor(r, 5, 12, 28, 255); SDL_RenderClear(r);
+  // Three slow star layers add depth without assets or frame-time-dependent simulation.
+  for(int i=0;i<56;++i) {
+    const int layer=1+(i%3);
+    const int x=(i*197+frame*layer)%1280;
+    const int y=(i*113+frame*(layer-1))%720;
+    Fill(r,x,y,layer==3?2:1,layer==3?2:1,static_cast<Uint8>(24+layer*7),
+      static_cast<Uint8>(48+layer*8),static_cast<Uint8>(68+layer*9));
+  }
   for (int x = 40; x < 1240; x += 50) {
     SDL_SetRenderDrawColor(r, 18, 38, 55, 255); SDL_RenderDrawLine(r, x, 40, x, 680);
   }
@@ -149,11 +203,7 @@ inline void DrawFrame(SDL_Renderer* r, const Game& game, int frame) {
     Fill(r, ScreenX(defense.p.x)-19, ScreenY(defense.p.y)-19, 38, 38, 173, 48, 65);
     Circle(r, ScreenX(defense.p.x), ScreenY(defense.p.y), 8, 255, 128, 72);
   }
-  for (const auto& enemy : game.drones) if (enemy.alive) {
-    const int radius=enemy.kind==EnemyKind::Elite?17:12;
-    Circle(r,ScreenX(enemy.p.x),ScreenY(enemy.p.y),radius,244,112,48);
-    Circle(r,ScreenX(enemy.p.x),ScreenY(enemy.p.y),4,255,220,150);
-  }
+  for (const auto& enemy : game.drones) if (enemy.alive) DrawEnemy(r,enemy,frame);
   for (const auto& shot : game.shots)
     Circle(r,ScreenX(shot.p.x),ScreenY(shot.p.y),shot.charged?8:4,
       shot.charged?60:255,shot.charged?220:218,shot.charged?255:96);
