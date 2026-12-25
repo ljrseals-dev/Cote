@@ -584,7 +584,6 @@ inline int RunWindow(Game& game) {
   openFirstController();
   bool running=true,fullscreen=false,instructionsToMission=false; FrontEnd screen=FrontEnd::Studio,lastScreen=FrontEnd::Defeat; int frame=0,menuIndex=0; size_t audioCursor=0; uint64_t musicCursor=0;
   Uint64 previous=SDL_GetPerformanceCounter();double accumulator=0.0;const double step=1.0/60.0;
-  auto startMission=[&](){game.Restart();game.paused=false;audioCursor=0;screen=FrontEnd::Playing;};
   while(running) {
     bool frontendActionConsumed=false;
     SDL_Event event;
