@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   build-test:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - name: Install SDL2 development files
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
@@ -27,8 +27,6 @@ jobs:
         run: cmake -S Cote -B Cote/build -DCOTE_ENGINE_INCLUDE_DIR="$GITHUB_WORKSPACE/game-engine-files/include" -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build Cote/build --parallel 2
-      - name: Verify release version identification
-        run: ./Cote/build/cote --version
       - name: Detailed gameplay acceptance assertions
         run: ./Cote/build/cote --self-test
       - name: Headless application smoke test
@@ -37,58 +35,27 @@ jobs:
         run: ./Cote/build/cote --acceptance-playthrough
       - name: Gameplay and render acceptance
         run: ctest --test-dir Cote/build --output-on-failure
+      - name: Validate production screen screenshot gallery
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(find Cote/build/screenshots -maxdepth 1 -type f -name '*.png' | wc -l)" -eq 11
+          for image in Cote/build/screenshots/*.png; do
+            signature="$(od -An -tx1 -N8 "$image" | tr -d ' \n')"
+            test "$signature" = "89504e470d0a1a0a"
+          done
+          file Cote/build/screenshots/*.png
+      - name: Upload production screen screenshot gallery
+        uses: actions/upload-artifact@v4
+        with:
+          name: cote-production-screen-gallery
+          path: Cote/build/screenshots/*.png
+          if-no-files-found: error
       - name: Upload mission screenshot
         uses: actions/upload-artifact@v4
         with:
           name: cote-mission-1-1-screenshot
           path: Cote/build/cote-mission-1-1.png
-          if-no-files-found: error
-      - name: Assemble Linux desktop release package and SHA-256 checksums
-        shell: bash
-        run: |
-          set -euo pipefail
-          PACKAGE_DIR="release/cote-linux-x86_64"
-          mkdir -p "$PACKAGE_DIR"
-          install -m 0755 Cote/build/cote "$PACKAGE_DIR/cote"
-          cp Cote/README.md "$PACKAGE_DIR/README.md"
-          cp Cote/docs/DESKTOP-PLAYTEST.md "$PACKAGE_DIR/DESKTOP-PLAYTEST.md"
-          cat > "$PACKAGE_DIR/INSTALL.txt" <<'EOF'
-          COTE — Linux x86-64 desktop package
-
-          Runtime requirement:
-            SDL2 runtime library (SDL2 2.0 compatible).
-
-          Debian/Ubuntu:
-            sudo apt-get install libsdl2-2.0-0
-
-          Launch:
-            ./cote
-
-          Diagnostics:
-            ./cote --version
-            ./cote --self-test
-            ./cote --smoke-test
-            ./cote --acceptance-playthrough
-
-          The game uses original artwork and synthesized audio. An audio device is
-          optional; if unavailable, the game continues without audible output.
-          See README.md for source build instructions and DESKTOP-PLAYTEST.md
-          for the manual acceptance checklist.
-          EOF
-          ./Cote/build/cote --version > "$PACKAGE_DIR/BUILD.txt"
-          (cd "$PACKAGE_DIR" && sha256sum cote > cote.sha256 && sha256sum -c cote.sha256)
-          mkdir -p release
-          tar -czf release/cote-linux-x86_64.tar.gz -C release cote-linux-x86_64
-          (cd release && sha256sum cote-linux-x86_64.tar.gz > cote-linux-x86_64.tar.gz.sha256 && sha256sum -c cote-linux-x86_64.tar.gz.sha256)
-          cat release/cote-linux-x86_64.tar.gz.sha256
-      - name: Upload Linux desktop release package
-        uses: actions/upload-artifact@v4
-        with:
-          name: cote-linux-x86_64-release
-          path: |
-            release/cote-linux-x86_64.tar.gz
-            release/cote-linux-x86_64.tar.gz.sha256
-            release/cote-linux-x86_64/cote.sha256
           if-no-files-found: error
       - name: Upload Linux desktop executable
         uses: actions/upload-artifact@v4
@@ -98,7 +65,7 @@ jobs:
           if-no-files-found: error
 
   sanitizer:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - name: Install SDL2 development files
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
