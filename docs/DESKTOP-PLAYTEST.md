@@ -22,8 +22,9 @@ This checklist is for a real interactive desktop session. A headless CI pass or 
 - [ ] COTE title and original science-fiction subtitle are readable.
 - [ ] Enter starts the opening cinematic; automatic completion reaches the main menu.
 - [ ] Cinematic captions explain the fortress, pilot, defenses and escape objective.
+- [ ] Original cinematic score plays continuously and transitions cleanly to menu music.
 - [ ] Enter, Space or Escape skips the cinematic; replay works from the main menu.
-- [ ] Main-menu keyboard navigation and selection are clear; synthesized navigation cues play.
+- [ ] Main-menu keyboard/controller navigation and selection are clear; synthesized navigation cues and original menu music play.
 - [ ] Instructions screen lists the actual keyboard/controller mappings and mission objectives.
 - [ ] Mission briefing is shown before Mission 1-1; instructions can be replayed from the menu.
 - [ ] Mission restart does not replay the studio intro or cinematic.
@@ -69,8 +70,10 @@ This checklist is for a real interactive desktop session. A headless CI pass or 
 - [ ] Active controller removal is handled without a crash; another connected controller can be selected.
 - [ ] Native audio device initializes without blocking gameplay.
 - [ ] Primary, charged, enemy, damage, destruction, boss warning/attack/stage and result cues are audible.
+- [ ] Original gameplay score loops without gaps, clipping or queue buildup.
+- [ ] Victory and defeat score arrangements switch correctly.
 - [ ] No sustained audio queue buildup, clipping or disruptive latency.
-- [ ] Background music status is recorded (currently not implemented).
+- [ ] Original music is audible on the selected device; OS/device volume behavior is acceptable (no in-game volume slider).
 
 ## Evidence
 
