@@ -189,6 +189,10 @@ inline void DrawFrame(SDL_Renderer* r, const Game& game, int frame) {
   DrawText(r,"CORE",934,52,1,190,205,220); DrawBar(r,982,50,250,game.coreHp,244,70,118);
   DrawText(r,game.CoreVulnerable()?"CORE EXPOSED":"CORE SHIELDED",934,76,1,game.CoreVulnerable()?255:180,game.CoreVulnerable()?120:185,game.CoreVulnerable()?160:205);
   DrawText(r,game.phase==MissionPhase::Drones?"OBJECTIVE: CLEAR DRONES":game.phase==MissionPhase::Defenses?"OBJECTIVE: DESTROY DEFENSES":"OBJECTIVE: DESTROY CORE",934,100,1,205,220,230);
+  const auto dronesLeft=std::count_if(game.drones.begin(),game.drones.end(),[](const Enemy&e){return e.alive;});
+  const auto defensesLeft=std::count_if(game.defenses.begin(),game.defenses.end(),[](const Enemy&e){return e.alive;});
+  DrawText(r,"DRONES LEFT: "+std::to_string(dronesLeft),934,120,1,190,205,220);
+  DrawText(r,"DEFENSES LEFT: "+std::to_string(defensesLeft),934,136,1,190,205,220);
   DrawText(r,"WASD MOVE  SPACE FIRE  C CHARGE  P PAUSE",320,642,1,140,190,210);
 }
 inline void DrawTitle(SDL_Renderer* r,int frame) {
