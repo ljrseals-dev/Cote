@@ -190,6 +190,13 @@ static bool SelfTest(){
  ok&=Test("runtime dispatcher pauses and resumes through the same Start action",routed&&routedScreen==FrontEnd::Paused&&routedGame.paused);
  routed=HandleFrontendCommand(FrontendCommand::Advance,routedScreen,routedFrame,routedMenu,routedInstructions,routedRunning,routedGame,0,routedAudio);
  ok&=Test("runtime dispatcher resumes gameplay",routed&&routedScreen==FrontEnd::Playing&&!routedGame.paused);
+ const auto cinematicMusic=BuildOriginalMusicSamples(FrontEnd::Cinematic,0,22050);
+ const auto menuMusic=BuildOriginalMusicSamples(FrontEnd::MainMenu,0,22050);
+ const auto gameplayMusic=BuildOriginalMusicSamples(FrontEnd::Playing,0,22050);
+ const bool audibleSamples=std::any_of(gameplayMusic.begin(),gameplayMusic.end(),[](Sint16 v){return v!=0;});
+ ok&=Test("original background score generates deterministic non-silent PCM",cinematicMusic.size()==22050&&menuMusic.size()==22050&&gameplayMusic.size()==22050&&audibleSamples&&gameplayMusic==BuildOriginalMusicSamples(FrontEnd::Playing,0,22050));
+ ok&=Test("cinematic, menu and gameplay use distinct original score arrangements",cinematicMusic!=menuMusic&&menuMusic!=gameplayMusic&&UsesBackgroundMusic(FrontEnd::Cinematic)&&UsesBackgroundMusic(FrontEnd::MainMenu)&&UsesBackgroundMusic(FrontEnd::Playing));
+ ok&=Test("studio and console identification remain cue-only screens",!UsesBackgroundMusic(FrontEnd::Studio)&&!UsesBackgroundMusic(FrontEnd::ConsoleIntro));
  Game restart;restart.score=100;restart.Restart();
  ok&=Test("restart resets mission state",restart.score==0&&restart.lives==3&&restart.coreHp==100);
  return ok;
