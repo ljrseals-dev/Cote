@@ -323,7 +323,7 @@ static bool SelfTest(){
  ok&=Test("console intro completes into title",AdvancePresentation(FrontEnd::ConsoleIntro,149)==FrontEnd::ConsoleIntro&&AdvancePresentation(FrontEnd::ConsoleIntro,150)==FrontEnd::Title);
  ok&=Test("opening cinematic completes into main menu",AdvancePresentation(FrontEnd::Cinematic,599)==FrontEnd::Cinematic&&AdvancePresentation(FrontEnd::Cinematic,600)==FrontEnd::MainMenu);
  ok&=Test("cinematic skip returns to main menu",SkipCinematic()==FrontEnd::MainMenu);
- ok&=Test("menu navigation wraps in both directions",MoveMenuSelection(0,-1)==3&&MoveMenuSelection(3,1)==0&&MoveMenuSelection(1,1)==2);
+ ok&=Test("menu navigation wraps in both directions",MoveMenuSelection(0,-1)==4&&MoveMenuSelection(4,1)==0&&MoveMenuSelection(1,1)==2);
  ok&=Test("keyboard and controller share canonical navigation mapping",
    MapKeyboardCommand(SDLK_UP)==FrontendCommand::Up&&MapControllerCommand(SDL_CONTROLLER_BUTTON_DPAD_UP)==FrontendCommand::Up&&
    MapKeyboardCommand(SDLK_DOWN)==FrontendCommand::Down&&MapControllerCommand(SDL_CONTROLLER_BUTTON_DPAD_DOWN)==FrontendCommand::Down);
