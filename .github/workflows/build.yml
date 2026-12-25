@@ -31,6 +31,8 @@ jobs:
         run: ./Cote/build/cote --self-test
       - name: Headless application smoke test
         run: ./Cote/build/cote --smoke-test
+      - name: Deterministic full arcade playthrough acceptance
+        run: ./Cote/build/cote --acceptance-playthrough
       - name: Gameplay and render acceptance
         run: ctest --test-dir Cote/build --output-on-failure
       - name: Upload mission screenshot
