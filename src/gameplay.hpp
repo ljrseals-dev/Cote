@@ -18,7 +18,7 @@ struct Game {
  V3 player{-8,-8,.65f},velocity{};
  float playerHp=100,coreHp=100,energy=100,wing=0;
  int lives=3,score=0,tick=0,invulnerable=0,chargeTicks=0,fireCooldown=0;
- State state=State::Playing; MissionPhase phase=MissionPhase::Drones;
+ State state=State::Playing; MissionPhase phase=MissionPhase::Drones; bool paused=false;
  std::vector<Shot> shots,enemyShots;
  std::vector<Enemy> drones{
   {{-2,-1,.65f},2,0,0,true,EnemyKind::Patrol},
@@ -58,7 +58,7 @@ struct Game {
  }
  void Restart(){*this=Game{};}
  void Step(float dx,float dy,bool fire,bool charge=false){
-  if(state!=State::Playing)return;
+  if(state!=State::Playing||paused)return;
   ++tick; if(invulnerable>0)--invulnerable; if(fireCooldown>0)--fireCooldown;
   float n=Length(dx,dy); if(n>1.0f){dx/=n;dy/=n;}
   velocity.x=(velocity.x+dx*.035f)*.88f; velocity.y=(velocity.y+dy*.035f)*.88f;
