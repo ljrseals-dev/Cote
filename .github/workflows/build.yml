@@ -1,0 +1,35 @@
+name: Cote build and gameplay acceptance
+on:
+  push:
+    branches: [main, "cote/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Cote
+        uses: actions/checkout@v4
+        with:
+          path: Cote
+      - name: Checkout pinned Unrealistic Engine
+        uses: actions/checkout@v4
+        with:
+          repository: ljrseals-dev/game-engine-files
+          ref: 0199c71d0f620583e7d008612c5dce312208aaec
+          path: game-engine-files
+      - name: Configure
+        run: cmake -S Cote -B Cote/build -DCOTE_ENGINE_INCLUDE_DIR="$GITHUB_WORKSPACE/game-engine-files/include" -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build Cote/build --parallel 2
+      - name: Gameplay and render acceptance
+        run: ctest --test-dir Cote/build --output-on-failure
+      - name: Upload mission screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: cote-mission-1-1-screenshot
+          path: Cote/build/cote-mission-1-1.png
+          if-no-files-found: error
