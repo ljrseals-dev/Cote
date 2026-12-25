@@ -154,6 +154,11 @@ static bool SelfTest(){
  Game pause;pause.paused=true;pause.Step(1,0,false);
  ok&=Test("pause freezes simulation",pause.tick==0&&pause.player.x==-8);pause.paused=false;pause.Step(1,0,false);
  ok&=Test("resume advances simulation",pause.tick==1&&pause.player.x>-8);
+ ok&=Test("studio intro transition is deterministic",AdvancePresentation(FrontEnd::Studio,179)==FrontEnd::Studio&&AdvancePresentation(FrontEnd::Studio,180)==FrontEnd::ConsoleIntro);
+ ok&=Test("console intro completes into title",AdvancePresentation(FrontEnd::ConsoleIntro,149)==FrontEnd::ConsoleIntro&&AdvancePresentation(FrontEnd::ConsoleIntro,150)==FrontEnd::Title);
+ ok&=Test("opening cinematic completes into main menu",AdvancePresentation(FrontEnd::Cinematic,599)==FrontEnd::Cinematic&&AdvancePresentation(FrontEnd::Cinematic,600)==FrontEnd::MainMenu);
+ ok&=Test("cinematic skip returns to main menu",SkipCinematic()==FrontEnd::MainMenu);
+ ok&=Test("menu navigation wraps in both directions",MoveMenuSelection(0,-1)==3&&MoveMenuSelection(3,1)==0&&MoveMenuSelection(1,1)==2);
  Game restart;restart.score=100;restart.Restart();
  ok&=Test("restart resets mission state",restart.score==0&&restart.lives==3&&restart.coreHp==100);
  return ok;
