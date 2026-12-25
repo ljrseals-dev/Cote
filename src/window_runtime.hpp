@@ -369,6 +369,38 @@ inline void DrawFrame(SDL_Renderer* r, const Game& game, int frame) {
     Fill(r,x,y,layer==3?2:1,layer==3?2:1,static_cast<Uint8>(24+layer*7),
       static_cast<Uint8>(48+layer*8),static_cast<Uint8>(68+layer*9));
   }
+  if(palette==1) {
+    for(int band=0;band<12;++band) {
+      const int y=90+band*48+static_cast<int>(std::sin(frame*.018f+band)*12.0f);
+      SDL_SetRenderDrawColor(r,92,38,56,150);SDL_RenderDrawLine(r,55,y,1225,y-18);
+    }
+  } else if(palette==2) {
+    for(int ring=0;ring<5;++ring) {
+      SDL_SetRenderDrawColor(r,28,100,125,180);
+      const int radius=75+ring*38+static_cast<int>(std::sin(frame*.01f+ring)*8.0f);
+      for(int segment=0;segment<64;++segment) {
+        const float a=segment*.09817477f,b=a+.09817477f;
+        SDL_RenderDrawLine(r,640+static_cast<int>(std::cos(a)*radius),350+static_cast<int>(std::sin(a)*radius*.52f),
+          640+static_cast<int>(std::cos(b)*radius),350+static_cast<int>(std::sin(b)*radius*.52f));
+      }
+    }
+  } else if(palette==3) {
+    for(int fracture=0;fracture<18;++fracture) {
+      const int x=70+fracture*67;
+      SDL_SetRenderDrawColor(r,82,54,132,180);
+      SDL_RenderDrawLine(r,x,60,x+95,190+(fracture%3)*90);
+      SDL_RenderDrawLine(r,x+95,190+(fracture%3)*90,x+32,380+(fracture%4)*55);
+    }
+  } else if(palette==4) {
+    for(int tower=0;tower<6;++tower) {
+      const int x=95+tower*205;
+      const int height=190+(tower%3)*70;
+      Fill(r,x,665-height,38,height,48,20,42);
+      Fill(r,x+9,665-height-22,20,22,115,45,66);
+      SDL_SetRenderDrawColor(r,125,55,80,220);
+      SDL_RenderDrawLine(r,x+19,665-height-22,x+19,665);
+    }
+  }
   for (int x = 40; x < 1240; x += 50) {
     SDL_SetRenderDrawColor(r, 18, 38, 55, 255); SDL_RenderDrawLine(r, x, 40, x, 680);
   }
@@ -435,7 +467,7 @@ inline void DrawFrame(SDL_Renderer* r, const Game& game, int frame) {
     SDL_RenderDrawLine(r,px+24,py+15-flap,px,py+7);
     Circle(r,px,py,7,110,255,210);
   }
-  DrawPanel(r,22,18,340,142); DrawPanel(r,918,18,340,142);
+  DrawPanel(r,22,18,340,142); DrawPanel(r,918,18,340,180);
   DrawText(r,"PILOT",38,28,2,125,220,213);
   DrawText(r,"HULL",38,48,1,170,200,215); DrawBar(r,104,46,230,game.playerHp,52,226,157);
   DrawText(r,"ENERGY",38,68,1,170,200,215); DrawBar(r,104,66,230,game.energy,55,166,255);
