@@ -18,7 +18,10 @@ struct Game{
  std::vector<Shot> shots;std::vector<Drone>drones{{{-2,-1,.55f}},{{1,-3,.55f}},{{-4,2,.55f}}};
  void Restart(){*this=Game{};}
  void Step(float dx,float dy,bool fire){
-  if(state!=State::Playing)return;++tick;float n=std::sqrt(dx*dx+dy*dy);if(n>1e-5f){dx/=std::max(1.0f,n);dy/=std::max(1.0f,n);}
+  if(state!=State::Playing) return;
+  ++tick;
+  float n=std::sqrt(dx*dx+dy*dy);
+  if(n>1e-5f){dx/=std::max(1.0f,n);dy/=std::max(1.0f,n);}
   player.x=std::clamp(player.x+dx*.18f,-10.0f,10.0f);player.y=std::clamp(player.y+dy*.18f,-10.0f,10.0f);
   if(fire&&tick%8==0){V3 d{8-player.x,8-player.y,0};float l=std::hypot(d.x,d.y);if(l>.01f){d.x/=l;d.y/=l;}shots.push_back({player,d*.48f,4});}
   for(auto&s:shots){s.p.x+=s.v.x;s.p.y+=s.v.y;s.life-=.04f;}
@@ -38,12 +41,17 @@ static Mesh3D Box(float x,float y,float z){Mesh3D m;float a=x/2,b=y/2,c=z/2;
 static Mat4 At(V3 p){Mat4 m=Mat4::Identity();m.At(0,3)=p.x;m.At(1,3)=p.y;m.At(2,3)=p.z;return m;}
 static bool Draw(SoftwareRenderer3D&r,const Mesh3D&m,V3 p,V3 color,const Camera3D&c){Material3D a;a.baseColor=color;a.ambientColor={.22f,.22f,.25f};a.lightColor={1,.88f,.72f};a.lightDirection={-.35f,-.45f,.82f};a.doubleSided=true;return(bool)r.DrawMesh(m,At(p),c,a);}
 static bool Render(const Game&g,const std::string&path){
- auto fb=Framebuffer::Create(960,540);if(!fb)return false;auto cam=Camera3D::Create({-17,-21,27},{0,0,0},{0,0,1},ue::core::DegToRad(48),960.0f/540.0f,.1f,100,{0,0,960,540});if(!cam)return false;
- fb.value().Clear(.012f,.025f,.065f,1);SoftwareRenderer3D r(fb.value());const auto ground=Box(23,23,.5f),platform=Box(5.5f,5.5f,1),tower=Box(2.5f,2.5f,4.2f),ship=Box(1.2f,.65f,.5f),drone=Box(.9f,.9f,.7f),bolt=Box(.22f,.22f,.22f);
+ auto fb=Framebuffer::Create(960,540);if(!fb)return false;auto cam=Camera3D::Create({5,-17,27},{0,0,0},{0,0,1},ue::core::DegToRad(48),960.0f/540.0f,.1f,100,{0,0,960,540});if(!cam)return false;
+ fb.value().Clear(.012f,.025f,.065f,1);SoftwareRenderer3D r(fb.value());const auto ground=Box(23,23,.5f),platform=Box(5.5f,5.5f,1),tower=Box(2.5f,2.5f,4.2f),ship=Box(1.25f,.38f,.28f),wing=Box(.62f,1.05f,.12f),head=Box(.42f,.42f,.3f),tail=Box(.32f,.72f,.16f),drone=Box(.9f,.9f,.7f),bolt=Box(.22f,.22f,.22f);
  if(!Draw(r,ground,{0,0,-.35f},{.12f,.19f,.22f},cam.value()))return false;
  Draw(r,platform,{-4,1,.25f},{.16f,.28f,.34f},cam.value());Draw(r,Box(8,1.2f,.5f),{1,2,.1f},{.19f,.31f,.37f},cam.value());Draw(r,platform,{7,7,.25f},{.25f,.16f,.29f},cam.value());
  Draw(r,tower,{8,8,2.5f},{.35f,.13f,.28f},cam.value());Draw(r,Box(1.2f,1.2f,.35f),{8,8,4.8f},g.coreHp>0?V3{.95f,.2f,.48f}:V3{.15f,.8f,.35f},cam.value());
- Draw(r,ship,g.player,{.2f,.88f,.68f},cam.value());for(const auto&d:g.drones)if(d.alive)Draw(r,drone,{d.p.x,d.p.y,.7f},{.92f,.36f,.12f},cam.value());for(const auto&s:g.shots)Draw(r,bolt,{s.p.x,s.p.y,.85f},{.95f,.82f,.2f},cam.value());
+ Draw(r,ship,g.player,{.12f,.72f,.56f},cam.value());
+ Draw(r,wing,{g.player.x-.42f,g.player.y+.42f,g.player.z+.08f},{.2f,.92f,.78f},cam.value());
+ Draw(r,wing,{g.player.x+.42f,g.player.y-.42f,g.player.z+.08f},{.2f,.92f,.78f},cam.value());
+ Draw(r,head,{g.player.x+.34f,g.player.y+.34f,g.player.z+.12f},{.55f,1.0f,.72f},cam.value());
+ Draw(r,tail,{g.player.x-.38f,g.player.y-.38f,g.player.z-.04f},{.08f,.42f,.4f},cam.value());
+ for(const auto&d:g.drones)if(d.alive)Draw(r,drone,{d.p.x,d.p.y,.7f},{.92f,.36f,.12f},cam.value());for(const auto&s:g.shots)Draw(r,bolt,{s.p.x,s.p.y,.85f},{.95f,.82f,.2f},cam.value());
  Image8 im;im.width=fb.value().Width();im.height=fb.value().Height();im.rgb.resize((size_t)im.width*im.height*3);const auto&rgba=fb.value().Color();
  for(size_t i=0,j=0;i<rgba.size();i+=4,j+=3){im.rgb[j]=ue::pipeline::ToByte(ue::pipeline::LinearToSrgb(rgba[i]));im.rgb[j+1]=ue::pipeline::ToByte(ue::pipeline::LinearToSrgb(rgba[i+1]));im.rgb[j+2]=ue::pipeline::ToByte(ue::pipeline::LinearToSrgb(rgba[i+2]));}
  auto png=EncodePng(im);return png&&WriteFile(path,png.value()).ok();
