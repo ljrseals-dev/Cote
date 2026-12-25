@@ -22,8 +22,8 @@ if(NOT COTE_BUILD_REVISION)
  set(COTE_BUILD_REVISION "unknown")
 endif()
 target_compile_definitions(cote PRIVATE
- COTE_VERSION=\\"${PROJECT_VERSION}\\"
- COTE_BUILD_REVISION=\\"${COTE_BUILD_REVISION}\\"
+ COTE_VERSION=\"${PROJECT_VERSION}\"
+ COTE_BUILD_REVISION=\"${COTE_BUILD_REVISION}\"
 )
 if(MSVC)
  target_compile_options(cote PRIVATE /W4 /permissive-)
