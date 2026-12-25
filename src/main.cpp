@@ -64,6 +64,14 @@ static bool Render(const Game&g,const std::string&path){
  for(const auto&e:g.defenses)if(e.alive)Draw(r,turret,e.p,{.75f,.22f,.34f},cam.value());
  for(const auto&s:g.shots)Draw(r,bolt,{s.p.x,s.p.y,.85f},s.charged?V3{.2f,.9f,1}:V3{.95f,.82f,.2f},cam.value());
  for(const auto&s:g.enemyShots)Draw(r,bolt,{s.p.x,s.p.y,.85f},{1,.18f,.12f},cam.value());
+ for(const auto&p:g.particles) {
+  V3 color{1.0f,.58f,.22f};
+  if(p.kind==1)color={1.0f,.22f,.4f};
+  else if(p.kind==2)color={.25f,.82f,1.0f};
+  else if(p.kind==3)color={1.0f,.16f,.18f};
+  else if(p.kind==4)color={1.0f,.9f,.48f};
+  Draw(r,bolt,{p.p.x,p.p.y,.9f},color,cam.value());
+ }
  Bar(fb.value(),24,22,190,g.playerHp/100.0f,{.12f,.88f,.62f});
  Bar(fb.value(),24,36,190,g.energy/100.0f,{.2f,.65f,1});
  Bar(fb.value(),746,22,190,g.coreHp/100.0f,g.CoreVulnerable()?V3{1,.22f,.48f}:V3{.35f,.25f,.3f});
