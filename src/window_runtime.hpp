@@ -9,7 +9,7 @@
 #include "gameplay.hpp"
 
 namespace cote {
-enum class FrontEnd { Title, Briefing, Playing, Paused, Victory, Defeat };
+enum class FrontEnd { Studio, ConsoleIntro, Title, MainMenu, Cinematic, Instructions, Briefing, Playing, Paused, Victory, Defeat };
 inline int ScreenX(float x) { return 640 + static_cast<int>(x * 25.0f); }
 inline int ScreenY(float y) { return 360 - static_cast<int>(y * 25.0f); }
 inline void Fill(SDL_Renderer* r, int x, int y, int w, int h, Uint8 red, Uint8 green, Uint8 blue) {
@@ -277,6 +277,68 @@ inline void DrawFrame(SDL_Renderer* r, const Game& game, int frame) {
   DrawText(r,"DEFENSES LEFT: "+std::to_string(defensesLeft),934,136,1,190,205,220);
   DrawText(r,"WASD MOVE  SPACE FIRE  C CHARGE  P PAUSE",320,642,1,140,190,210);
 }
+inline void DrawStudio(SDL_Renderer* r,int frame) {
+  SDL_SetRenderDrawColor(r,2,3,8,255); SDL_RenderClear(r);
+  for(int i=0;i<48;++i){int x=(i*191+frame/2)%1280,y=(i*109+frame/3)%720;Circle(r,x,y,1,35,43,55);}
+  const int pulse=static_cast<int>(std::sin(frame*.035f)*5.0f);
+  SDL_SetRenderDrawColor(r,205,213,224,255);
+  SDL_RenderDrawLine(r,510,300,640,220); SDL_RenderDrawLine(r,640,220,760,305);
+  SDL_RenderDrawLine(r,760,305,690,350); SDL_RenderDrawLine(r,690,350,625,315);
+  SDL_SetRenderDrawColor(r,154,35,55,255);
+  SDL_RenderDrawLine(r,640,220,665,160+pulse); SDL_RenderDrawLine(r,665,160+pulse,685,213);
+  DrawText(r,"BLACK SWAN STUDIOS",440,405,3,210,218,230);
+  DrawText(r,"ORIGINAL ARCADE ENTERTAINMENT",432,455,1,145,158,176);
+  SDL_SetRenderDrawColor(r,120,25,43,255); SDL_RenderDrawLine(r,470,490,810,490);
+}
+inline void DrawConsoleIntro(SDL_Renderer* r,int frame) {
+  SDL_SetRenderDrawColor(r,1,4,12,255); SDL_RenderClear(r);
+  for(int i=0;i<12;++i){int size=30+i*18,offset=(frame*7+i*43)%420;
+    SDL_SetRenderDrawColor(r,static_cast<Uint8>(90+i*10),static_cast<Uint8>(105+i*7),static_cast<Uint8>(125+i*6),220);
+    SDL_Rect a{640-size-offset/3,360-size/2,size,size}; SDL_RenderDrawRect(r,&a);
+    SDL_Rect b{640+offset/3,360-size/2,size,size}; SDL_RenderDrawRect(r,&b);}
+  SDL_SetRenderDrawColor(r,170,35,60,255); SDL_RenderDrawLine(r,160,360,1120,360); SDL_RenderDrawLine(r,640,90,640,630);
+  DrawText(r,"SYSTEM INITIALIZING",430,320,3,220,226,238);
+  DrawText(r,"ORIGINAL CONSOLE-ERA PRESENTATION",400,390,1,150,170,190);
+}
+inline void DrawCinematic(SDL_Renderer* r,int frame) {
+  SDL_SetRenderDrawColor(r,2,7,20,255); SDL_RenderClear(r);
+  for(int i=0;i<90;++i){int x=(i*173+frame/2)%1280,y=(i*97+frame/4)%720;Circle(r,x,y,1+(i%2),55,90,125);}
+  const int scene=std::min(3,frame/150);
+  for(int i=0;i<7;++i){int w=90+i*24,h=80+i*13;Fill(r,640-w/2,300-h/2,w,h,static_cast<Uint8>(38+i*5),static_cast<Uint8>(24+i*2),static_cast<Uint8>(58+i*4));}
+  SDL_SetRenderDrawColor(r,255,70,100,255);
+  SDL_RenderDrawLine(r,430,310,640,245); SDL_RenderDrawLine(r,640,245,850,310);
+  SDL_RenderDrawLine(r,430,310,640,375); SDL_RenderDrawLine(r,640,375,850,310);
+  const int shipX=scene<2?180+(frame%150)*2:760;
+  SDL_SetRenderDrawColor(r,90,245,210,255);
+  SDL_RenderDrawLine(r,shipX-55,510,shipX+55,510); SDL_RenderDrawLine(r,shipX+55,510,shipX+20,480);
+  SDL_RenderDrawLine(r,shipX+20,480,shipX-55,510);
+  DrawPanel(r,95,565,1090,105);
+  const char* captions[]={"A REMOTE CIVILIZATION BUILT A FORTRESS NETWORK.","ITS PLANETARY DEFENSES ARE COMING ONLINE.","AN INDEPENDENT PILOT ENTERS THE HOSTILE REGION.","BREAK THE DEFENSES. DESTROY THE CORE. ESCAPE."};
+  DrawText(r,captions[scene],130,600,2,220,230,242);
+  DrawText(r,"ENTER / SPACE / ESC  SKIP CINEMATIC",420,690,1,255,195,145);
+}
+inline void DrawMainMenu(SDL_Renderer* r,int frame,int selected) {
+  DrawTitle(r,frame); DrawPanel(r,820,150,360,420);
+  const char* items[]={"MISSION BRIEFING","INSTRUCTIONS","REPLAY CINEMATIC","TITLE PRESENTATION"};
+  for(int i=0;i<4;++i){bool active=i==selected;if(active)Fill(r,845,220+i*76,310,48,92,28,48);
+    DrawText(r,items[i],865,236+i*76,1,active?255:165,active?225:190,active?175:210);}
+  DrawText(r,"UP / DOWN SELECT   ENTER CONFIRM",835,520,1,175,195,215);
+}
+inline void DrawInstructions(SDL_Renderer* r) {
+  SDL_SetRenderDrawColor(r,3,9,22,255); SDL_RenderClear(r); DrawPanel(r,75,55,1130,610);
+  DrawText(r,"FLIGHT MANUAL",115,85,4,110,245,210);
+  DrawText(r,"MISSION: DESTROY DRONES, THEN DEFENSES, THEN THE FORTRESS CORE.",115,165,1,235,225,210);
+  DrawText(r,"KEYBOARD: WASD / ARROWS MOVE   SPACE OR F FIRE   HOLD C CHARGE.",115,210,1,195,220,235);
+  DrawText(r,"P PAUSE   ENTER CONFIRM   ESC BACK   R RESTART MISSION.",115,245,1,195,220,235);
+  DrawText(r,"CONTROLLER: LEFT STICK / D-PAD MOVE   A PRIMARY FIRE   X CHARGED FIRE.",115,300,1,195,220,235);
+  DrawText(r,"START PAUSE / CONFIRM   B BACK. SDL GAME-CONTROLLER MAPPING REQUIRED.",115,335,1,195,220,235);
+  DrawText(r,"WEAPONS: PRIMARY SHOTS FIRE ON COOLDOWN. HOLD C / X TO CHARGE;",115,390,1,195,220,235);
+  DrawText(r,"RELEASE AFTER CHARGING TO FIRE A HEAVY PROJECTILE.",115,420,1,195,220,235);
+  DrawText(r,"FORTRESS: SHIELDED CORE REJECTS DAMAGE. ATTACK WARNING PRECEDES",115,475,1,255,175,190);
+  DrawText(r,"FAN, RADIAL OR AIMED SPREAD. STRIKE DURING EXPOSED WINDOWS.",115,505,1,255,175,190);
+  DrawText(r,"SURVIVE: HULL, THREE LIVES, RESPAWN INVULNERABILITY. AVOID SHOTS.",115,555,1,195,220,235);
+  DrawText(r,"ESC / B BACK TO MAIN MENU",465,620,2,255,215,145);
+}
 inline void DrawTitle(SDL_Renderer* r,int frame) {
   SDL_SetRenderDrawColor(r,4,10,25,255);SDL_RenderClear(r);
   for(int i=0;i<80;++i){int x=(i*173+frame/3)%1280,y=(i*97+frame/5)%720;Circle(r,x,y,1+(i%2),50,100,132);}
@@ -346,7 +408,7 @@ inline int RunWindow(Game& game) {
     }
   };
   openFirstController();
-  bool running=true,fullscreen=false; FrontEnd screen=FrontEnd::Title; int frame=0; size_t audioCursor=0;
+  bool running=true,fullscreen=false; FrontEnd screen=FrontEnd::Studio; int frame=0,menuIndex=0; size_t audioCursor=0;
   Uint64 previous=SDL_GetPerformanceCounter();double accumulator=0.0;const double step=1.0/60.0;
   auto startMission=[&](){game.Restart();game.paused=false;audioCursor=0;screen=FrontEnd::Playing;};
   while(running) {
@@ -365,13 +427,26 @@ inline int RunWindow(Game& game) {
       if(event.type==SDL_KEYDOWN&&!event.key.repeat) {
         const SDL_Keycode key=event.key.keysym.sym;
         if(key==SDLK_ESCAPE) {
-          if(screen==FrontEnd::Briefing)screen=FrontEnd::Title;
+          if(screen==FrontEnd::Studio)screen=FrontEnd::ConsoleIntro;
+          else if(screen==FrontEnd::ConsoleIntro)screen=FrontEnd::Title;
+          else if(screen==FrontEnd::Cinematic)screen=FrontEnd::MainMenu;
+          else if(screen==FrontEnd::Instructions||screen==FrontEnd::Briefing)screen=FrontEnd::MainMenu;
+          else if(screen==FrontEnd::MainMenu)screen=FrontEnd::Title;
           else if(screen==FrontEnd::Playing){screen=FrontEnd::Paused;game.paused=true;}
           else if(screen==FrontEnd::Paused){screen=FrontEnd::Playing;game.paused=false;}
           else running=false;
         } else if(key==SDLK_F11) {
           fullscreen=!fullscreen;SDL_SetWindowFullscreen(window,fullscreen?SDL_WINDOW_FULLSCREEN_DESKTOP:0);
-        } else if(screen==FrontEnd::Title&&key==SDLK_RETURN)screen=FrontEnd::Briefing;
+        } else if((screen==FrontEnd::Studio||screen==FrontEnd::ConsoleIntro)&&key==SDLK_RETURN){screen=screen==FrontEnd::Studio?FrontEnd::ConsoleIntro:FrontEnd::Title;frame=0;}
+        else if(screen==FrontEnd::Title&&key==SDLK_RETURN)screen=FrontEnd::MainMenu;
+        else if(screen==FrontEnd::MainMenu&&(key==SDLK_UP||key==SDLK_w))menuIndex=(menuIndex+3)%4;
+        else if(screen==FrontEnd::MainMenu&&(key==SDLK_DOWN||key==SDLK_s))menuIndex=(menuIndex+1)%4;
+        else if(screen==FrontEnd::MainMenu&&key==SDLK_RETURN){
+          if(menuIndex==0)screen=FrontEnd::Briefing;else if(menuIndex==1)screen=FrontEnd::Instructions;
+          else if(menuIndex==2){screen=FrontEnd::Cinematic;frame=0;}else screen=FrontEnd::Title;
+        }
+        else if(screen==FrontEnd::Cinematic&&(key==SDLK_SPACE||key==SDLK_RETURN))screen=FrontEnd::MainMenu;
+        else if(screen==FrontEnd::Instructions&&key==SDLK_RETURN)screen=FrontEnd::Briefing;
         else if(screen==FrontEnd::Briefing&&key==SDLK_RETURN)startMission();
         else if(screen==FrontEnd::Playing&&key==SDLK_p){screen=FrontEnd::Paused;game.paused=true;}
         else if(screen==FrontEnd::Paused&&(key==SDLK_p||key==SDLK_RETURN)){screen=FrontEnd::Playing;game.paused=false;}
@@ -382,7 +457,14 @@ inline int RunWindow(Game& game) {
         else if(screen==FrontEnd::Playing&&key==SDLK_r)startMission();
       }
       if(event.type==SDL_CONTROLLERBUTTONDOWN) {
-        if(screen==FrontEnd::Title&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START)screen=FrontEnd::Briefing;
+        if(screen==FrontEnd::Title&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START)screen=FrontEnd::MainMenu;
+        else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_UP)menuIndex=(menuIndex+3)%4;
+        else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_DOWN)menuIndex=(menuIndex+1)%4;
+        else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_A){
+          if(menuIndex==0)screen=FrontEnd::Briefing;else if(menuIndex==1)screen=FrontEnd::Instructions;
+          else if(menuIndex==2){screen=FrontEnd::Cinematic;frame=0;}else screen=FrontEnd::Title;
+        }
+        else if((screen==FrontEnd::Instructions||screen==FrontEnd::Briefing||screen==FrontEnd::Cinematic)&&event.cbutton.button==SDL_CONTROLLER_BUTTON_B)screen=FrontEnd::MainMenu;
         else if(screen==FrontEnd::Briefing&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START)startMission();
         else if(screen==FrontEnd::Playing&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){screen=FrontEnd::Paused;game.paused=true;}
         else if(screen==FrontEnd::Paused&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){screen=FrontEnd::Playing;game.paused=false;}
@@ -404,20 +486,30 @@ inline int RunWindow(Game& game) {
     accumulator+=static_cast<double>(now-previous)/static_cast<double>(SDL_GetPerformanceFrequency());previous=now;
     accumulator=std::min(accumulator,.20);
     while(accumulator>=step){
-      if(screen==FrontEnd::Playing) {
+      if(screen==FrontEnd::Studio&&frame>=180){screen=FrontEnd::ConsoleIntro;frame=0;}
+    else if(screen==FrontEnd::ConsoleIntro&&frame>=150){screen=FrontEnd::Title;frame=0;}
+    else if(screen==FrontEnd::Cinematic&&frame>=600){screen=FrontEnd::MainMenu;frame=0;}
+    if(screen==FrontEnd::Playing) {
         game.Step(dx,dy,fire,charge);
         while(audioCursor<game.audio.events.size())PlayAudioCue(audioDevice,game.audio.events[audioCursor++].cue);
       }
       accumulator-=step;
     }
     if(screen==FrontEnd::Playing&&(game.state==State::Won||game.state==State::Lost))screen=game.state==State::Won?FrontEnd::Victory:FrontEnd::Defeat;
-    if(screen==FrontEnd::Title)DrawTitle(renderer,frame);
+    if(screen==FrontEnd::Studio)DrawStudio(renderer,frame);
+    else if(screen==FrontEnd::ConsoleIntro)DrawConsoleIntro(renderer,frame);
+    else if(screen==FrontEnd::Title)DrawTitle(renderer,frame);
+    else if(screen==FrontEnd::MainMenu)DrawMainMenu(renderer,frame,menuIndex);
+    else if(screen==FrontEnd::Cinematic)DrawCinematic(renderer,frame);
+    else if(screen==FrontEnd::Instructions)DrawInstructions(renderer);
     else if(screen==FrontEnd::Briefing)DrawBriefing(renderer);
     else {
       DrawFrame(renderer,game,frame);
       if(screen==FrontEnd::Paused||screen==FrontEnd::Victory||screen==FrontEnd::Defeat)DrawOverlay(renderer,screen);
     }
-    const char* title=screen==FrontEnd::Title?"COTE // THE ALIEN FORTRESS":screen==FrontEnd::Briefing?"COTE // MISSION BRIEFING":
+    const char* title=screen==FrontEnd::Studio?"BLACK SWAN STUDIOS":screen==FrontEnd::ConsoleIntro?"COTE // SYSTEM INTRO":
+      screen==FrontEnd::Title?"COTE // THE ALIEN FORTRESS":screen==FrontEnd::MainMenu?"COTE // MAIN MENU":
+      screen==FrontEnd::Cinematic?"COTE // OPENING CINEMATIC":screen==FrontEnd::Instructions?"COTE // FLIGHT MANUAL":screen==FrontEnd::Briefing?"COTE // MISSION BRIEFING":
       screen==FrontEnd::Paused?"COTE // PAUSED":screen==FrontEnd::Victory?"COTE // MISSION COMPLETE":
       screen==FrontEnd::Defeat?"COTE // MISSION FAILED":"COTE // MISSION 1-1";
     SDL_SetWindowTitle(window,title);SDL_RenderPresent(renderer);++frame;
