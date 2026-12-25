@@ -484,8 +484,8 @@ inline int RunWindow(Game& game) {
           fullscreen=!fullscreen;SDL_SetWindowFullscreen(window,fullscreen?SDL_WINDOW_FULLSCREEN_DESKTOP:0);
         } else if((screen==FrontEnd::Studio||screen==FrontEnd::ConsoleIntro)&&key==SDLK_RETURN){screen=screen==FrontEnd::Studio?FrontEnd::ConsoleIntro:FrontEnd::Title;frame=0;}
         else if(screen==FrontEnd::Title&&key==SDLK_RETURN){screen=FrontEnd::Cinematic;frame=0;}
-        else if(screen==FrontEnd::MainMenu&&(key==SDLK_UP||key==SDLK_w))menuIndex=MoveMenuSelection(menuIndex,-1);
-        else if(screen==FrontEnd::MainMenu&&(key==SDLK_DOWN||key==SDLK_s))menuIndex=MoveMenuSelection(menuIndex,1);
+        else if(screen==FrontEnd::MainMenu&&(key==SDLK_UP||key==SDLK_w)){menuIndex=MoveMenuSelection(menuIndex,-1);PlayPresentationTone(audioDevice,560,85);}
+        else if(screen==FrontEnd::MainMenu&&(key==SDLK_DOWN||key==SDLK_s)){menuIndex=MoveMenuSelection(menuIndex,1);PlayPresentationTone(audioDevice,590,85);}
         else if(screen==FrontEnd::MainMenu&&key==SDLK_RETURN){
           if(menuIndex==0)screen=FrontEnd::Briefing;else if(menuIndex==1)screen=FrontEnd::Instructions;
           else if(menuIndex==2){screen=FrontEnd::Cinematic;frame=0;}else screen=FrontEnd::Title;
@@ -503,8 +503,8 @@ inline int RunWindow(Game& game) {
       }
       if(event.type==SDL_CONTROLLERBUTTONDOWN) {
         if(screen==FrontEnd::Title&&event.cbutton.button==SDL_CONTROLLER_BUTTON_START){screen=FrontEnd::Cinematic;frame=0;}
-        else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_UP)menuIndex=MoveMenuSelection(menuIndex,-1);
-        else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_DOWN)menuIndex=MoveMenuSelection(menuIndex,1);
+        else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_UP){menuIndex=MoveMenuSelection(menuIndex,-1);PlayPresentationTone(audioDevice,560,85);}
+        else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_DPAD_DOWN){menuIndex=MoveMenuSelection(menuIndex,1);PlayPresentationTone(audioDevice,590,85);}
         else if(screen==FrontEnd::MainMenu&&event.cbutton.button==SDL_CONTROLLER_BUTTON_A){
           if(menuIndex==0)screen=FrontEnd::Briefing;else if(menuIndex==1)screen=FrontEnd::Instructions;
           else if(menuIndex==2){screen=FrontEnd::Cinematic;frame=0;}else screen=FrontEnd::Title;
