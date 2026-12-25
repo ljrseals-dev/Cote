@@ -119,6 +119,18 @@ static bool SelfTest(){
  Game unlock;for(auto&e:unlock.drones)e.alive=false;for(auto&e:unlock.defenses)e.alive=false;unlock.RefreshPhase();
  unlock.shots.push_back({{8,8,.7f},{0,0,0},1,40,false,true});unlock.Step(0,0,false);
  ok&=Test("core unlock and core damage",unlock.CoreVulnerable()&&unlock.coreHp<100);
+ Game bossTelegraph;for(auto&e:bossTelegraph.drones)e.alive=false;for(auto&e:bossTelegraph.defenses)e.alive=false;bossTelegraph.RefreshPhase();
+ for(int i=0;i<76;++i)bossTelegraph.Step(0,0,false);
+ ok&=Test("boss attack has a readable telegraph window",bossTelegraph.bossTelegraphTicks>0);
+ Game bossAttack;for(auto&e:bossAttack.drones)e.alive=false;for(auto&e:bossAttack.defenses)e.alive=false;bossAttack.RefreshPhase();
+ for(int i=0;i<130;++i)bossAttack.Step(0,0,false);
+ ok&=Test("boss executes a multi-projectile attack pattern",bossAttack.enemyShots.size()>=5);
+ Game bossWindow;for(auto&e:bossWindow.drones)e.alive=false;for(auto&e:bossWindow.defenses)e.alive=false;bossWindow.RefreshPhase();
+ for(int i=0;i<121;++i)bossWindow.Step(0,0,false);
+ ok&=Test("boss vulnerability window closes between attacks",!bossWindow.CoreVulnerable());
+ Game bossStage;for(auto&e:bossStage.drones)e.alive=false;for(auto&e:bossStage.defenses)e.alive=false;bossStage.RefreshPhase();bossStage.coreHp=72;
+ bossStage.shots.push_back({{8,8,.7f},{0,0,0},1,1,false,true});bossStage.Step(0,0,false);
+ ok&=Test("boss damage advances a visible damage stage",bossStage.bossDamageStage==1);
  Game victory;for(auto&e:victory.drones)e.alive=false;for(auto&e:victory.defenses)e.alive=false;victory.coreHp=12;victory.RefreshPhase();
  victory.shots.push_back({{8,8,.7f},{0,0,0},1,4,false,true});victory.Step(0,0,false);
  ok&=Test("fortress core destruction reaches victory",victory.state==State::Won&&victory.phase==MissionPhase::Complete);
