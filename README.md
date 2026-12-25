@@ -5,16 +5,17 @@ An original science-fiction arcade action prototype inspired by classic fortress
 ## Vertical slice
 - Deterministic fixed-tick movement and world bounds.
 - Eight-direction acceleration/deceleration, patrol/pursuit/interceptor/elite enemies, enemy fire, projectiles, collision, shields/lives and score.
-- Three destructible defensive installations; fortress core remains locked until all hostile units and installations are destroyed.
+- Three destructible defensive installations; the fortress boss remains shielded until all hostile units and installations are destroyed.
+- Multi-stage fortress-core boss with rotating vulnerability windows, 45-tick attack telegraphs, aimed/fan/radial projectile patterns, escalating attack cadence, damage-stage transitions and a destruction burst.
 - Charged energy attack, deterministic wing animation, readable in-window HUD, title screen, mission briefing, pause overlay, victory/defeat screens, restart and return-to-title navigation.
 - Resizable high-DPI window with a 1280×720 logical presentation and F11 fullscreen toggle.
-- SDL2 queued-audio backend synthesizes original short sound effects from gameplay events when an audio device is available; audio failure is non-fatal.
+- SDL2 queued-audio backend synthesizes original short sound effects from gameplay events, including boss warning, attack, vulnerability, damage-stage and destruction cues when an audio device is available; audio failure is non-fatal.
 - Deterministic audio-event interface/test backend plus native SDL2 procedural sound effects. Original background music is not yet integrated.
 - Elevated diagonal battlefield rendered by the pinned CPU software 3D renderer from `ljrseals-dev/game-engine-files`.
 - Gameplay acceptance executable and PNG screenshot capture.
 - Controls: Enter advances title/briefing and returns to title from results; WASD/arrows move; Space/F fire; hold C to charge and release to launch; P pauses/resumes; R restarts; Q returns to title from pause; F11 toggles fullscreen; Esc backs out, pauses, or quits from title.
 
-This is an actively developed arcade vertical slice, not a finished commercial release. The SDL2 runtime now provides title/briefing/gameplay/pause/results navigation and optional native synthesized sound effects. Original background music, richer effects/art, broad hardware-controller coverage and independent human desktop playtesting remain outstanding.
+This is an actively developed arcade vertical slice, not a finished commercial release. The SDL2 runtime now provides title/briefing/gameplay/pause/results navigation and optional native synthesized sound effects. Original looping background music, broad hardware-controller coverage and independent human desktop playtesting remain outstanding.
 
 ## Build
 ```sh
@@ -33,7 +34,7 @@ CI pins the engine to `0199c71d0f620583e7d008612c5dce312208aaec`. CPU/software r
 The interactive SDL2 window uses a logical 1280×720 canvas that scales with resizable/high-DPI windows; F11 toggles desktop fullscreen. UI text is drawn with an included compact bitmap font and requires no external font assets. Gameplay audio events are converted into short synthesized tones and queued through SDL2 audio when a device is available. If audio initialization fails, gameplay continues and the deterministic event backend remains available for tests. No background music is currently included.
 
 ## Verification status
-The latest CI workflow is the authority for compile/test status. Automated headless tests cover deterministic damage-particle generation; screenshot capture includes the software-rendered combat effects. Neither proves that a human has completed the desktop mission. Controller hardware, native audible output, window/fullscreen behavior on multiple platforms and a complete human playthrough must still be recorded separately.
+The latest CI workflow is the authority for compile/test status. Automated headless tests cover deterministic movement, weapons, enemy behaviors, fortress progression, boss telegraph/attack/vulnerability/damage-stage behavior, victory/defeat, audio events and particles; screenshot capture includes the software-rendered combat effects. Neither proves that a human has completed the desktop mission. Controller hardware, native audible output, window/fullscreen behavior on multiple platforms and a complete human playthrough must still be recorded separately.
 
 ## Rights and charitable release gate
 Production art, audio, names and code must be original or documented as cleared. Atari marks, artwork, code and music require authorization before commercial use. No rights clearance or charitable arrangement is claimed complete. Before release, publish beneficiary organizations, donation basis/percentage, payment schedule and independently reviewable proceeds reports. The intended charitable purpose is AIDS-related work in Africa and Asia.
