@@ -74,8 +74,12 @@ static bool Render(const Game&g,const std::string&path){
 static bool Test(const char*name,bool ok){std::cout<<(ok?"PASS ":"FAIL ")<<name<<"\n";return ok;}
 static bool SelfTest(){
  bool ok=true;
- Game movement;for(int i=0;i<20;++i)movement.Step(1,1,false);
- ok&=Test("eight-direction normalized movement",movement.player.x>-8&&movement.player.y>-8&&std::abs(movement.velocity.x-movement.velocity.y)<.001f);
+ const int directions[8][2]={{1,0},{-1,0},{0,1},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}};
+ bool allDirections=true;
+ for(const auto&d:directions){Game m;for(int i=0;i<20;++i)m.Step((float)d[0],(float)d[1],false);allDirections&=((d[0]==0)||((m.player.x+8)*d[0]>0))&&((d[1]==0)||((m.player.y+8)*d[1]>0));}
+ Game cardinal,diagonal;for(int i=0;i<20;++i){cardinal.Step(1,0,false);diagonal.Step(1,1,false);}
+ allDirections&=std::abs(Game::Length(cardinal.velocity.x,cardinal.velocity.y)-Game::Length(diagonal.velocity.x,diagonal.velocity.y))<.001f;
+ ok&=Test("eight-direction movement and diagonal normalization",allDirections);
  Game accel;accel.Step(1,0,false);float first=accel.velocity.x;accel.Step(1,0,false);float second=accel.velocity.x;for(int i=0;i<40;++i)accel.Step(0,0,false);
  ok&=Test("acceleration and deceleration",second>first&&accel.velocity.x<second);
  Game bounds;for(int i=0;i<1000;++i)bounds.Step(-1,-1,false);
@@ -88,6 +92,10 @@ static bool SelfTest(){
  ok&=Test("patrol behavior",std::hypot(patrol.drones[0].p.x-before.x,patrol.drones[0].p.y-before.y)>.01f);
  Game pursuit;V3 pursueBefore=pursuit.drones[1].p;for(int i=0;i<60;++i)pursuit.Step(0,0,false);
  ok&=Test("pursuit behavior",std::hypot(pursuit.drones[1].p.x-pursueBefore.x,pursuit.drones[1].p.y-pursueBefore.y)>.01f);
+ Game interceptor;V3 interceptorBefore=interceptor.drones[2].p;for(int i=0;i<60;++i)interceptor.Step(0,0,false);
+ ok&=Test("interceptor behavior",std::hypot(interceptor.drones[2].p.x-interceptorBefore.x,interceptor.drones[2].p.y-interceptorBefore.y)>.01f);
+ Game elite;V3 eliteBefore=elite.drones[3].p;for(int i=0;i<60;++i)elite.Step(0,0,false);
+ ok&=Test("elite behavior",std::hypot(elite.drones[3].p.x-eliteBefore.x,elite.drones[3].p.y-eliteBefore.y)>.01f);
  Game gate;gate.shots.push_back({{8,8,.7f},{0,0,0},1,20,false,true});gate.Step(0,0,false);
  ok&=Test("fortress core vulnerability gating",!gate.CoreVulnerable()&&gate.coreHp==100);
  Game target;target.shots.push_back({target.drones[0].p,{0,0,0},1,5,false,false});target.Step(0,0,false);
@@ -99,6 +107,8 @@ static bool SelfTest(){
  ok&=Test("core unlock and core damage",unlock.CoreVulnerable()&&unlock.coreHp<100);
  Game damage;damage.DamagePlayer(25);
  ok&=Test("player damage and invulnerability",damage.playerHp==75&&damage.invulnerable>0);
+ Game audioTest;audioTest.Step(0,0,true);
+ ok&=Test("deterministic audio event backend",!audioTest.audio.events.empty()&&audioTest.audio.events.front().cue==AudioCue::PlayerFire);
  Game respawn;respawn.playerHp=1;respawn.DamagePlayer(5);
  ok&=Test("lives and respawn",respawn.lives==2&&respawn.playerHp==100&&respawn.invulnerable>0);
  Game defeat;defeat.lives=1;defeat.playerHp=1;defeat.DamagePlayer(5);
