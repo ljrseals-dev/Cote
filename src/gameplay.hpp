@@ -106,18 +106,54 @@ struct Game {
  void RestartCurrentMission(){BeginMission(mission,false);}
  void AdvanceMission(){if(mission<5)BeginMission(mission+1,false);}
  bool SaveProgress(const std::string& path) const {
-  std::ofstream out(path,std::ios::trunc);
+  // Reject invalid in-memory state rather than persisting a save that cannot be loaded.
+  if(mission<1||mission>5||score<0||lives<1||lives>3||
+     !std::isfinite(playerHp)||playerHp<=0||playerHp>100||
+     !std::isfinite(energy)||energy<0||energy>100)return false;
+
+  // Write beside the destination, then rename. On filesystems with atomic rename
+  // replacement this prevents a crash from leaving a partially-written save.
+  const std::filesystem::path destination(path);
+  std::filesystem::path temporary=destination;
+  temporary += ".tmp";
+  std::ofstream out(temporary,std::ios::binary|std::ios::trunc);
   if(!out)return false;
-  out<<"COTE_SAVE 1\n"<<mission<<' '<<score<<' '<<lives<<' '<<playerHp<<' '<<energy<<'\n';
-  return static_cast<bool>(out);
+  out<<"COTE_SAVE 1\\n"<<mission<<' '<<score<<' '<<lives<<' '<<playerHp<<' '<<energy<<'\\n';
+  out.flush();
+  if(!out.good()){
+   out.close();
+   std::error_code cleanupError;
+   std::filesystem::remove(temporary,cleanupError);
+   return false;
+  }
+  out.close();
+  if(out.fail()){
+   std::error_code cleanupError;
+   std::filesystem::remove(temporary,cleanupError);
+   return false;
+  }
+  std::error_code renameError;
+  std::filesystem::rename(temporary,destination,renameError);
+  if(renameError){
+   std::error_code cleanupError;
+   std::filesystem::remove(temporary,cleanupError);
+   return false;
+  }
+  return true;
  }
  bool LoadProgress(const std::string& path) {
-  std::ifstream in(path);std::string magic;int version=0,m=0,savedScore=0,savedLives=0;
+  std::ifstream in(path,std::ios::binary);
+  std::string magic;int version=0,m=0,savedScore=0,savedLives=0;
   float savedHp=0,savedEnergy=0;
   if(!(in>>magic>>version)||magic!="COTE_SAVE"||version!=1||
      !(in>>m>>savedScore>>savedLives>>savedHp>>savedEnergy))return false;
-  if(m<1||m>5||savedScore<0||savedLives<1||savedLives>3||
-     savedHp<=0||savedHp>100||savedEnergy<0||savedEnergy>100)return false;
+  // Accept trailing whitespace only. Extra tokens, truncation, NaN and infinity
+  // must not silently become a partially trusted campaign restore.
+  in>>std::ws;
+  if(in.peek()!=std::char_traits<char>::eof()||
+     m<1||m>5||savedScore<0||savedLives<1||savedLives>3||
+     !std::isfinite(savedHp)||savedHp<=0||savedHp>100||
+     !std::isfinite(savedEnergy)||savedEnergy<0||savedEnergy>100)return false;
   BeginMission(m,true);score=savedScore;lives=savedLives;playerHp=savedHp;energy=savedEnergy;
   return true;
  }
