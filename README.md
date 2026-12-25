@@ -14,7 +14,7 @@ An original science-fiction arcade action prototype inspired by classic fortress
 - Elevated diagonal battlefield rendered by the pinned CPU software 3D renderer from `ljrseals-dev/game-engine-files`.
 - Gameplay acceptance executable and PNG screenshot capture.
 - Opening flow: BLACK SWAN STUDIOS → original console-inspired transition → COTE title → opening cinematic → main menu → instructions → mission briefing → Mission 1-1. The cinematic can be skipped and replayed; mission restart does not replay the opening.
-- Controls: Enter confirms; arrows/WASD navigate menus; WASD/arrows move; Space/F fire; hold C to charge and release to launch; P pauses/resumes; R restarts; Q returns to title from pause; F11 toggles fullscreen; Esc backs out, pauses, skips the cinematic or quits from title. Controller: left stick movement, A fire, X charge, D-pad menu navigation, Start confirm/pause, B back.
+- Controls: Enter confirms; arrows/WASD navigate menus; WASD/arrows move; Space/F fire; hold C to charge and release to launch; P pauses/resumes; R restarts; Q returns to title from pause; F11 toggles fullscreen; Esc backs out, pauses, skips the cinematic or quits from title. Controller: left stick movement, A fire, X charge, D-pad menu navigation, A/Start confirm, Start pause, B back/skip.
 
 This is an actively developed arcade vertical slice, not a finished commercial release. The opening uses original procedural SDL artwork and synthesized tones; it is Jaguar-inspired, not an Atari product or compatibility claim. Original looping background music, human hardware-controller verification and independent desktop playtesting remain outstanding.
 
