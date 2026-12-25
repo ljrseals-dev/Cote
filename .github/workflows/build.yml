@@ -76,10 +76,10 @@ jobs:
           for the manual acceptance checklist.
           EOF
           ./Cote/build/cote --version > "$PACKAGE_DIR/BUILD.txt"
-          sha256sum "$PACKAGE_DIR/cote" > "$PACKAGE_DIR/cote.sha256"
+          (cd "$PACKAGE_DIR" && sha256sum cote > cote.sha256 && sha256sum -c cote.sha256)
           mkdir -p release
           tar -czf release/cote-linux-x86_64.tar.gz -C release cote-linux-x86_64
-          sha256sum release/cote-linux-x86_64.tar.gz > release/cote-linux-x86_64.tar.gz.sha256
+          (cd release && sha256sum cote-linux-x86_64.tar.gz > cote-linux-x86_64.tar.gz.sha256 && sha256sum -c cote-linux-x86_64.tar.gz.sha256)
           cat release/cote-linux-x86_64.tar.gz.sha256
       - name: Upload Linux desktop release package
         uses: actions/upload-artifact@v4
