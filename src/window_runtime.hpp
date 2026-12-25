@@ -321,7 +321,7 @@ inline void DrawConsoleIntro(SDL_Renderer* r,int frame) {
     SDL_Rect b{640+offset/3,360-size/2,size,size}; SDL_RenderDrawRect(r,&b);}
   SDL_SetRenderDrawColor(r,170,35,60,255); SDL_RenderDrawLine(r,160,360,1120,360); SDL_RenderDrawLine(r,640,90,640,630);
   DrawText(r,"SYSTEM INITIALIZING",430,320,3,220,226,238);
-  DrawText(r,"ORIGINAL CONSOLE-ERA PRESENTATION",400,390,1,150,170,190);
+  DrawText(r,"JAGUAR-INSPIRED GEOMETRIC TRANSITION - ORIGINAL DESIGN",365,390,1,150,170,190);
 }
 inline void DrawCinematic(SDL_Renderer* r,int frame) {
   SDL_SetRenderDrawColor(r,2,7,20,255); SDL_RenderClear(r);
@@ -378,7 +378,9 @@ inline void DrawTitle(SDL_Renderer* r,int frame) {
   DrawText(r,"COTE",132,142,7,90,250,205);
   DrawText(r,"THE ALIEN FORTRESS",142,218,3,205,225,240);
   DrawText(r,"MISSION 1-1",144,300,2,255,150,175);
-  DrawText(r,"A SCI-FI ARCADE ASSAULT",144,354,2,130,205,225);
+  DrawText(r,"AN ORIGINAL SCI-FICTION ARCADE ADVENTURE",144,354,2,130,205,225);
+  DrawText(r,"HISTORICAL INSPIRATION: CLASSIC ALIEN-FORTRESS ARCADE GAMES",144,402,1,145,175,195);
+  DrawText(r,"NOT AN OFFICIAL ATARI PRODUCT",144,426,1,145,175,195);
   DrawText(r,"PRESS ENTER TO CONTINUE",144,456,2,255,225,145);
   DrawText(r,"WASD / ARROWS MOVE  SPACE FIRE  C CHARGE",144,514,1,175,205,220);
   DrawText(r,"F11 FULLSCREEN  ESC QUIT",144,542,1,135,170,190);
