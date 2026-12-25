@@ -108,7 +108,7 @@ struct Game {
  bool SaveProgress(const std::string& path) const {
   std::ofstream out(path,std::ios::trunc);
   if(!out)return false;
-  out<<"COTE_SAVE 1\\n"<<mission<<' '<<score<<' '<<lives<<' '<<playerHp<<' '<<energy<<'\\n';
+  out<<"COTE_SAVE 1\n"<<mission<<' '<<score<<' '<<lives<<' '<<playerHp<<' '<<energy<<'\n';
   return static_cast<bool>(out);
  }
  bool LoadProgress(const std::string& path) {
