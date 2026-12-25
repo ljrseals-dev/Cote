@@ -23,6 +23,7 @@ This checklist is for a real interactive desktop session. A headless CI pass or 
 - [ ] Enter starts Mission 1-1.
 - [ ] Window resize preserves the full logical presentation without clipping.
 - [ ] F11 enters and exits fullscreen.
+- [ ] Losing window focus automatically pauses gameplay; returning does not silently resume.
 - [ ] Escape behavior is correct on title, briefing, gameplay and pause screens.
 
 ## Gameplay
@@ -52,6 +53,8 @@ This checklist is for a real interactive desktop session. A headless CI pass or 
 - [ ] Controller A fires.
 - [ ] Controller X charges.
 - [ ] Controller Start pauses/resumes and advances front-end screens.
+- [ ] Controller connected after launch is discovered.
+- [ ] Active controller removal is handled without a crash; another connected controller can be selected.
 - [ ] Native audio device initializes without blocking gameplay.
 - [ ] Primary, charged, enemy, damage, destruction and result cues are audible.
 - [ ] No sustained audio queue buildup, clipping or disruptive latency.
